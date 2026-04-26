@@ -1,0 +1,37 @@
+
+services:
+  queueflow:
+    build: .
+    container_name: queueflow
+    restart: unless-stopped
+    ports:
+      - "3000:3000"          # Mude para "80:3000" para acesso na porta 80
+    volumes:
+      - queueflow_data:/app/data   # Persiste o estado entre restarts
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+    networks:
+      - queueflow_net
+
+  # Opcional: Nginx como proxy reverso (descomente para usar)
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: queueflow_nginx
+  #   restart: unless-stopped
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  #   depends_on:
+  #     - queueflow
+  #   networks:
+  #     - queueflow_net
+
+volumes:
+  queueflow_data:
+    driver: local
+
+networks:
+  queueflow_net:
+    driver: bridge

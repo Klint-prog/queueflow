@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QueueFlow — Administração</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600;700&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:    #070E1C; --bg2:   #0D1A30; --card:  #111E35; --card2: #162240;
+  --cyan:  #00C6FF; --white: #EEF3FF; --gray:  #7A8FAF;
+  --green: #00E676; --amber: #FFB300; --red:   #FF5252; --border: rgba(0,198,255,0.12);
+}
+html, body { height: 100%; background: var(--bg); color: var(--white); font-family: 'Barlow', sans-serif; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+
+/* ── Top bar ── */
+#topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 0 20px; height: 52px; flex-shrink: 0;
+}
+.brand { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 900; letter-spacing: 3px; color: var(--cyan); text-transform: uppercase; }
+.brand span { color: var(--white); }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.conn-dot.off { background: var(--red); }
+.conn-label { font-size: 11px; color: var(--gray); letter-spacing: 1px; }
+.tv-link { font-size: 12px; color: var(--cyan); text-decoration: none; border: 1px solid rgba(0,198,255,0.3); border-radius: 4px; padding: 4px 10px; letter-spacing: 1px; }
+.tv-link:hover { background: rgba(0,198,255,0.1); }
+
+/* ── Layout ── */
+#layout { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Sidebar ── */
+#sidebar {
+  width: 200px; background: var(--bg2); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; flex-shrink: 0; overflow-y: auto; padding: 12px 8px;
+}
+.nav-section { font-size: 9px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); padding: 10px 8px 5px; }
+.nav-btn {
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; padding: 9px 10px; border-radius: 6px;
+  background: transparent; border: none; color: var(--gray);
+  font-family: 'Barlow', sans-serif; font-size: 13px;
+  cursor: pointer; text-align: left; transition: all 0.15s;
+}
+.nav-btn:hover { background: rgba(0,198,255,0.08); color: var(--white); }
+.nav-btn.active { background: rgba(0,198,255,0.15); color: var(--cyan); }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+.nav-badge {
+  margin-left: auto; background: var(--cyan); color: var(--bg);
+  font-size: 10px; font-weight: 700; border-radius: 10px; padding: 1px 6px;
+}
+
+/* ── Main content ── */
+#main { flex: 1; overflow-y: auto; padding: 20px 24px; }
+.page { display: none; }
+.page.active { display: block; }
+.page-title {
+  font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--white);
+  margin-bottom: 18px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px;
+}
+.page-title .pt-icon { font-size: 20px; }
+
+/* ── Stats row ── */
+.stats-row { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.stat-card { flex: 1; min-width: 100px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; text-align: center; }
+.stat-num { font-family: 'Barlow Condensed', sans-serif; font-size: 36px; font-weight: 700; color: var(--cyan); line-height: 1; }
+.stat-label { font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); margin-top: 4px; }
+.stat-card.green .stat-num { color: var(--green); }
+.stat-card.amber .stat-num { color: var(--amber); }
+
+/* ── Buttons ── */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; border: none; font-family: 'Barlow', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; letter-spacing: 0.5px; transition: all 0.15s; text-decoration: none; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--cyan); color: var(--bg); }
+.btn-primary:hover { background: #33d6ff; }
+.btn-success { background: rgba(0,230,118,0.15); color: var(--green); border: 1px solid rgba(0,230,118,0.3); }
+.btn-success:hover { background: rgba(0,230,118,0.25); }
+.btn-warning { background: rgba(255,179,0,0.15); color: var(--amber); border: 1px solid rgba(255,179,0,0.3); }
+.btn-warning:hover { background: rgba(255,179,0,0.25); }
+.btn-danger { background: rgba(255,82,82,0.15); color: var(--red); border: 1px solid rgba(255,82,82,0.3); }
+.btn-danger:hover { background: rgba(255,82,82,0.25); }
+.btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--gray); }
+.btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+
+/* ── Section card ── */
+.s-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.s-card-title { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--cyan); margin-bottom: 12px; }
+
+/* ── Queue table ── */
+.q-table { width: 100%; border-collapse: collapse; }
+.q-table th { font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.q-table td { padding: 9px 10px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+.q-table tr:hover td { background: rgba(0,198,255,0.04); }
+.ticket-code { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.b-waiting  { background: rgba(255,179,0,0.12); color: var(--amber); }
+.b-serving  { background: rgba(0,198,255,0.12); color: var(--cyan); }
+.b-done     { background: rgba(0,230,118,0.12); color: var(--green); }
+.b-skipped  { background: rgba(255,82,82,0.12); color: var(--red); }
+.row-btns { display: flex; gap: 4px; }
+.xbtn { padding: 3px 8px; font-size: 11px; border-radius: 4px; border: none; cursor: pointer; font-family: 'Barlow', sans-serif; font-weight: 600; }
+.xbtn-call   { background: var(--cyan); color: var(--bg); }
+.xbtn-done   { background: rgba(0,230,118,0.2); color: var(--green); border: 1px solid rgba(0,230,118,0.3); }
+.xbtn-skip   { background: rgba(255,82,82,0.2); color: var(--red); border: 1px solid rgba(255,82,82,0.3); }
+.xbtn-recall { background: rgba(255,179,0,0.2); color: var(--amber); border: 1px solid rgba(255,179,0,0.3); }
+
+.pri-tag { background: rgba(255,179,0,0.15); color: var(--amber); font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 3px; margin-left: 5px; }
+.empty-msg { text-align: center; color: var(--gray); padding: 32px; font-size: 13px; }
+
+/* ── Counter grid ── */
+.counter-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.counter-card {
+  flex: 1; min-width: 140px; max-width: 200px;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px;
+}
+.counter-card.busy { border-color: rgba(255,179,0,0.3); }
+.counter-card.available { border-color: rgba(0,230,118,0.2); }
+.counter-card.closed { border-color: rgba(255,82,82,0.15); }
+.cc-cname { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); margin-bottom: 6px; }
+.cc-cticket { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 700; color: var(--cyan); line-height: 1; margin-bottom: 8px; }
+.cc-cticket.empty { font-size: 18px; color: rgba(122,143,175,0.3); font-weight: 300; }
+.cc-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+
+/* ── Forms ── */
+.form-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+.form-row label { font-size: 12px; color: var(--gray); min-width: 80px; }
+.inp { background: rgba(0,0,0,0.35); border: 1px solid rgba(0,198,255,0.2); border-radius: 5px; color: var(--white); font-family: 'Barlow', sans-serif; font-size: 13px; padding: 7px 10px; outline: none; flex: 1; }
+.inp:focus { border-color: var(--cyan); }
+.sel { background: rgba(0,0,0,0.35); border: 1px solid rgba(0,198,255,0.2); border-radius: 5px; color: var(--white); font-family: 'Barlow', sans-serif; font-size: 13px; padding: 7px 10px; cursor: pointer; }
+.sel option { background: #0D1A30; }
+
+/* ── Tag list ── */
+.tag-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.tag {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(0,198,255,0.1); border: 1px solid rgba(0,198,255,0.2);
+  border-radius: 4px; padding: 5px 10px; font-size: 13px; color: var(--cyan);
+}
+.tag-remove { cursor: pointer; color: var(--red); font-size: 16px; line-height: 1; background: none; border: none; font-weight: 700; }
+.color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* ── History ── */
+.hist-list { display: flex; flex-direction: column; gap: 6px; }
+.hist-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 10px; border-radius: 5px; font-size: 12px;
+  background: rgba(0,0,0,0.15); border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.hist-code { font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; min-width: 52px; }
+.hist-time { color: var(--gray); font-size: 11px; min-width: 44px; }
+
+.chime-opt {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 12px 16px; border-radius: 8px; cursor: pointer;
+  background: var(--card2); border: 2px solid var(--border);
+  color: var(--gray); transition: all 0.15s; min-width: 90px;
+  font-family: 'Barlow', sans-serif;
+}
+.chime-opt:hover  { border-color: rgba(0,198,255,0.4); color: var(--white); }
+.chime-opt.active { border-color: var(--cyan); color: var(--cyan); background: rgba(0,198,255,0.08); }
+
+/* ── Toast ── */
+#toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+  background: var(--cyan); color: var(--bg); padding: 10px 18px; border-radius: 8px;
+  font-weight: 700; font-size: 13px; letter-spacing: 0.5px;
+  opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.error { background: var(--red); color: white; }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <div class="brand">Queue<span>Flow</span> <span style="font-size:13px;color:var(--gray);font-weight:400;letter-spacing:1px;">Admin</span></div>
+  <div class="topbar-right">
+    <div class="conn-dot" id="conn-dot"></div>
+    <span class="conn-label" id="conn-label">Conectando...</span>
+    <a href="/tv" target="_blank" class="tv-link">&#128250; Abrir TV</a>
+  </div>
+</div>
+
+<div id="layout">
+  <nav id="sidebar">
+    <div class="nav-section">Atendimento</div>
+    <button class="nav-btn active" data-page="fila" onclick="goPage('fila',this)"><span class="nav-icon">&#9776;</span> Fila <span class="nav-badge" id="nb-waiting">0</span></button>
+    <button class="nav-btn" data-page="guiches" onclick="goPage('guiches',this)"><span class="nav-icon">&#9654;</span> Guichês</button>
+    <button class="nav-btn" data-page="historico" onclick="goPage('historico',this)"><span class="nav-icon">&#128203;</span> Histórico</button>
+    <div class="nav-section">Sistema</div>
+    <button class="nav-btn" data-page="som" onclick="goPage('som',this)"><span class="nav-icon">🔊</span> Som</button>
+    <button class="nav-btn" data-page="config" onclick="goPage('config',this)"><span class="nav-icon">&#9965;</span> Configurações</button>
+    <button class="nav-btn" data-page="servicos" onclick="goPage('servicos',this)"><span class="nav-icon">&#9776;</span> Serviços</button>
+  </nav>
+
+  <main id="main">
+
+    <!-- FILA PAGE -->
+    <div class="page active" id="page-fila">
+      <div class="page-title"><span class="pt-icon">&#9776;</span> Gerenciamento da Fila</div>
+      <div class="stats-row" id="stats-row"></div>
+
+      <div class="s-card">
+        <div class="s-card-title">Emitir senha</div>
+        <div class="btn-group" id="issue-btns"></div>
+        <div class="form-row">
+          <label>Nome (opcional)</label>
+          <input class="inp" id="ticket-name" placeholder="Nome do atendido..." style="max-width:260px">
+          <label><input type="checkbox" id="ticket-priority"> &nbsp;Preferencial</label>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="s-card-title">Chamar para guichê</div>
+        <div class="btn-group" id="call-btns"></div>
+      </div>
+
+      <div class="s-card">
+        <div class="s-card-title">Fila atual</div>
+        <div id="queue-table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- GUICHÊS PAGE -->
+    <div class="page" id="page-guiches">
+      <div class="page-title"><span class="pt-icon">&#9654;</span> Guichês / Caixas</div>
+      <div class="counter-grid" id="counter-grid"></div>
+      <div class="s-card">
+        <div class="s-card-title">Adicionar guichê</div>
+        <div class="form-row">
+          <label>Nome</label>
+          <input class="inp" id="new-counter-name" placeholder="Ex: Guichê 04, Caixa 2...">
+          <button class="btn btn-primary" onclick="addCounter()">+ Adicionar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTÓRICO PAGE -->
+    <div class="page" id="page-historico">
+      <div class="page-title"><span class="pt-icon">&#128203;</span> Histórico</div>
+      <div class="s-card">
+        <div class="s-card-title">Atendimentos registrados</div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+
+    <!-- SOM PAGE -->
+    <div class="page" id="page-som">
+      <div class="page-title"><span class="pt-icon">🔊</span> Configuração de Som</div>
+
+      <div class="s-card">
+        <div class="s-card-title">Status do som</div>
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px">
+            <input type="checkbox" id="snd-enabled" onchange="saveSoundCfg()" style="width:18px;height:18px;accent-color:var(--cyan);cursor:pointer">
+            Som ativado na TV
+          </label>
+          <button class="btn btn-ghost" onclick="testSound()" style="margin-left:auto">▶ Testar som agora</button>
+        </div>
+        <div style="font-size:12px;color:var(--gray)">
+          ⚠️ A TV precisa de um clique inicial no botão 🔊 (canto inferior direito) para liberar o áudio no browser.
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="s-card-title">Tipo de som (sons embutidos)</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px" id="chime-btns">
+          <button class="chime-opt active" data-chime="default" onclick="selectChime('default',this)">
+            <div style="font-size:22px">🎵</div>
+            <div style="font-size:12px;font-weight:600">Padrão</div>
+            <div style="font-size:10px;color:var(--gray)">2 bipes + tom</div>
+          </button>
+          <button class="chime-opt" data-chime="ding" onclick="selectChime('ding',this)">
+            <div style="font-size:22px">🔔</div>
+            <div style="font-size:12px;font-weight:600">Sino</div>
+            <div style="font-size:10px;color:var(--gray)">Ding único</div>
+          </button>
+          <button class="chime-opt" data-chime="beep" onclick="selectChime('beep',this)">
+            <div style="font-size:22px">📟</div>
+            <div style="font-size:12px;font-weight:600">Bipe</div>
+            <div style="font-size:10px;color:var(--gray)">Estilo hospital</div>
+          </button>
+          <button class="chime-opt" data-chime="fanfare" onclick="selectChime('fanfare',this)">
+            <div style="font-size:22px">🎺</div>
+            <div style="font-size:12px;font-weight:600">Fanfarra</div>
+            <div style="font-size:10px;color:var(--gray)">Ascendente</div>
+          </button>
+          <button class="chime-opt" data-chime="custom" onclick="selectChime('custom',this)">
+            <div style="font-size:22px">🎧</div>
+            <div style="font-size:12px;font-weight:600">Personalizado</div>
+            <div style="font-size:10px;color:var(--gray)">URL externa</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="s-card" id="custom-url-card" style="display:none">
+        <div class="s-card-title">Som personalizado (URL)</div>
+        <div style="font-size:12px;color:var(--gray);margin-bottom:10px">
+          Informe a URL de um arquivo de áudio (MP3, WAV, OGG) acessível pela TV na rede local ou internet.
+          Exemplo: <code style="color:var(--cyan)">http://192.168.1.10/sons/chamada.mp3</code>
+        </div>
+        <div class="form-row">
+          <input class="inp" id="snd-custom-url" placeholder="http://... ou /sons/chamada.mp3" type="url">
+          <button class="btn btn-primary" onclick="saveCustomUrl()">Salvar URL</button>
+        </div>
+      </div>
+
+      <div class="s-card">
+        <div class="s-card-title">Volume</div>
+        <div style="display:flex;align-items:center;gap:14px">
+          <span style="font-size:16px">🔈</span>
+          <input type="range" id="snd-volume" min="0" max="100" value="80"
+            oninput="document.getElementById('vol-label').textContent=this.value+'%'"
+            onchange="saveSoundCfg()"
+            style="flex:1;accent-color:var(--cyan);cursor:pointer">
+          <span style="font-size:16px">🔊</span>
+          <span id="vol-label" style="min-width:38px;font-family:monospace;color:var(--cyan);font-size:14px">80%</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- CONFIG PAGE -->
+    <div class="page" id="page-config">
+      <div class="page-title"><span class="pt-icon">&#9965;</span> Configurações do Sistema</div>
+      <div class="s-card">
+        <div class="s-card-title">Identificação</div>
+        <div class="form-row"><label>Nome</label><input class="inp" id="cfg-org-name" placeholder="Nome da organização..."></div>
+        <div class="form-row"><label>Subtítulo</label><input class="inp" id="cfg-org-sub" placeholder="Ex: Clínica, Banco, ONG..."></div>
+        <button class="btn btn-primary" onclick="saveConfig()">Salvar</button>
+      </div>
+      <div class="s-card">
+        <div class="s-card-title">Ações do dia</div>
+        <div class="btn-group">
+          <button class="btn btn-danger" onclick="resetDay()">&#10006; Encerrar dia (zerar fila)</button>
+          <button class="btn btn-ghost" onclick="resetAll()">&#9888; Reset completo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SERVIÇOS PAGE -->
+    <div class="page" id="page-servicos">
+      <div class="page-title"><span class="pt-icon">&#9776;</span> Tipos de Serviço</div>
+      <div class="s-card">
+        <div class="s-card-title">Serviços cadastrados</div>
+        <div class="tag-list" id="service-tags"></div>
+      </div>
+      <div class="s-card">
+        <div class="s-card-title">Adicionar serviço</div>
+        <div class="form-row">
+          <label>Nome</label><input class="inp" id="new-svc-name" placeholder="Ex: Consulta, Caixa...">
+          <label>Letra</label><input class="inp" id="new-svc-letter" placeholder="A" style="max-width:52px">
+          <label>Cor</label><input type="color" id="new-svc-color" value="#00C6FF" style="height:35px;border:none;background:none;cursor:pointer">
+          <button class="btn btn-primary" onclick="addService()">+ Adicionar</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const socket = io();
+let state = {};
+
+const statusMap = { available: 'Disponível', busy: 'Em atendimento', closed: 'Fechado' };
+
+socket.on('connect',    () => setConn(true));
+socket.on('disconnect', () => setConn(false));
+socket.on('state', s => { state = s; render(); });
+
+function setConn(ok) {
+  document.getElementById('conn-dot').className = 'conn-dot' + (ok ? '' : ' off');
+  document.getElementById('conn-label').textContent = ok ? 'Conectado' : 'Desconectado';
+}
+
+function goPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  render();
+}
+
+async function api(path, body) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) { toast(d.error || 'Erro', true); return null; }
+    return d;
+  } catch(e) { toast('Erro de conexão', true); return null; }
+}
+
+function toast(msg, err = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show' + (err ? ' error' : '');
+  setTimeout(() => t.className = '', 2500);
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  const q = state.queue || [];
+  const waiting = q.filter(t => t.status === 'waiting');
+  const serving = q.filter(t => t.status === 'serving');
+
+  // Nav badge
+  const nb = document.getElementById('nb-waiting');
+  if (nb) nb.textContent = waiting.length;
+
+  renderStats(waiting, serving, q);
+  renderIssueBtns();
+  renderCallBtns();
+  renderQueueTable(waiting, serving);
+  renderCounterGrid();
+  renderHistoryList();
+  renderServiceTags();
+  renderConfig();
+}
+
+function renderStats(waiting, serving, q) {
+  const el = document.getElementById('stats-row');
+  if (!el) return;
+  const done = q.filter(t => t.status === 'done').length;
+  const active = (state.counters || []).filter(c => c.status !== 'closed').length;
+  el.innerHTML = `
+    <div class="stat-card"><div class="stat-num">${waiting.length}</div><div class="stat-label">Aguardando</div></div>
+    <div class="stat-card amber"><div class="stat-num">${serving.length}</div><div class="stat-label">Em Atend.</div></div>
+    <div class="stat-card green"><div class="stat-num">${done}</div><div class="stat-label">Finalizados</div></div>
+    <div class="stat-card"><div class="stat-num">${active}</div><div class="stat-label">Guichês Ativos</div></div>
+  `;
+}
+
+function renderIssueBtns() {
+  const el = document.getElementById('issue-btns');
+  if (!el) return;
+  el.innerHTML = (state.services || []).map(s =>
+    `<button class="btn btn-ghost" onclick="issueTicket('${s.id}')">
+      <span class="color-dot" style="background:${s.color}"></span> ${s.name}
+    </button>`
+  ).join('');
+}
+
+function renderCallBtns() {
+  const el = document.getElementById('call-btns');
+  if (!el) return;
+  const available = (state.counters || []).filter(c => c.status !== 'closed');
+  el.innerHTML = available.length === 0 ? '<span style="color:var(--gray);font-size:13px">Nenhum guichê ativo</span>' :
+    available.map(c =>
+      `<button class="btn btn-primary" onclick="callNext(${c.id})">&#9658; ${c.name}</button>`
+    ).join('') +
+    `<button class="btn btn-danger" onclick="if(confirm('Encerrar fila?'))resetDay()">&#10006; Encerrar fila</button>`;
+}
+
+function renderQueueTable(waiting, serving) {
+  const el = document.getElementById('queue-table-wrap');
+  if (!el) return;
+  const rows = [...serving, ...waiting];
+  if (rows.length === 0) { el.innerHTML = '<div class="empty-msg">Fila vazia — emita uma senha para começar</div>'; return; }
+  el.innerHTML = `<table class="q-table">
+    <thead><tr><th>Senha</th><th>Serviço</th><th>Nome</th><th>Emitida</th><th>Status</th><th>Ações</th></tr></thead>
+    <tbody>${rows.map(t => `
+      <tr>
+        <td><span class="ticket-code" style="color:${svcColor(t.serviceId)}">${t.code}</span>${t.priority ? '<span class="pri-tag">PREF</span>' : ''}</td>
+        <td>${t.serviceName}</td>
+        <td style="color:var(--gray)">${t.name || '—'}</td>
+        <td style="color:var(--gray)">${t.issuedAt}</td>
+        <td><span class="badge b-${t.status}">${{waiting:'Aguardando',serving:'Chamado',done:'Atendido',skipped:'Pulado'}[t.status]}</span></td>
+        <td><div class="row-btns">
+          ${t.status === 'serving' ? `<button class="xbtn xbtn-recall" onclick="recall('${t.code}')">&#9654; Rechamar</button>` : ''}
+          ${t.status === 'serving' ? `<button class="xbtn xbtn-done" onclick="done('${t.code}')">✓ Finalizar</button>` : ''}
+          ${t.status === 'waiting' ? `<button class="xbtn xbtn-skip" onclick="skip('${t.code}')">Pular</button>` : ''}
+        </div></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function renderCounterGrid() {
+  const el = document.getElementById('counter-grid');
+  if (!el) return;
+  el.innerHTML = (state.counters || []).map(c => `
+    <div class="counter-card ${c.status}">
+      <div class="cc-cname">${c.name}</div>
+      <div class="cc-cticket ${!c.currentTicket ? 'empty' : ''}">${c.currentTicket || '—'}</div>
+      <div class="cc-actions">
+        <button class="btn btn-primary" onclick="callNext(${c.id})" ${c.status==='closed'?'disabled':''}>&#9658; Chamar</button>
+        ${c.status !== 'closed'
+          ? `<button class="btn btn-danger" onclick="setCounterStatus(${c.id},'closed')">Fechar</button>`
+          : `<button class="btn btn-success" onclick="setCounterStatus(${c.id},'available')">Abrir</button>`}
+        <button class="btn btn-ghost" onclick="removeCounter(${c.id})">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderHistoryList() {
+  const el = document.getElementById('history-list');
+  if (!el) return;
+  const hist = state.history || [];
+  if (hist.length === 0) { el.innerHTML = '<div class="empty-msg">Nenhum atendimento registrado</div>'; return; }
+  el.innerHTML = `<div class="hist-list">${hist.map(t => `
+    <div class="hist-item">
+      <span class="hist-code" style="color:${svcColor(t.serviceId)}">${t.code}</span>
+      <span class="badge b-${t.status}">${t.status === 'done' ? 'Atendido' : 'Pulado'}</span>
+      <span>${t.serviceName}</span>
+      <span style="color:var(--gray)">${t.name || ''}</span>
+      <span class="hist-time">${t.doneAt || ''}</span>
+    </div>`).join('')}</div>`;
+}
+
+function renderServiceTags() {
+  const el = document.getElementById('service-tags');
+  if (!el) return;
+  el.innerHTML = (state.services || []).map(s => `
+    <div class="tag">
+      <span class="color-dot" style="background:${s.color}"></span>
+      <b>${s.letter}</b> — ${s.name}
+      <button class="tag-remove" onclick="removeService('${s.id}')">×</button>
+    </div>`).join('');
+}
+
+function renderConfig() {
+  const n = document.getElementById('cfg-org-name');
+  const s = document.getElementById('cfg-org-sub');
+  if (n && !n.matches(':focus')) n.value = state.orgName || '';
+  if (s && !s.matches(':focus')) s.value = state.orgSubtitle || '';
+}
+
+// ── Sound controls ────────────────────────────────────────────────────────────
+let localSoundCfg = { enabled: true, chime: 'default', volume: 80, customUrl: '' };
+let localAudioCtx = null;
+
+function ensureLocalAudioCtx() {
+  if (!localAudioCtx) localAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (localAudioCtx.state === 'suspended') localAudioCtx.resume();
+}
+
+async function loadSoundState() {
+  try {
+    const r = await fetch('/api/sound-info');
+    localSoundCfg = await r.json();
+    applySoundUI();
+  } catch(e) {}
+}
+
+function applySoundUI() {
+  const enEl = document.getElementById('snd-enabled');
+  const volEl = document.getElementById('snd-volume');
+  const lblEl = document.getElementById('vol-label');
+  const urlEl = document.getElementById('snd-custom-url');
+  if (enEl)  enEl.checked    = localSoundCfg.enabled;
+  if (volEl) volEl.value     = localSoundCfg.volume ?? 80;
+  if (lblEl) lblEl.textContent = (localSoundCfg.volume ?? 80) + '%';
+  if (urlEl) urlEl.value     = localSoundCfg.customUrl || '';
+  // Mark active chime button
+  document.querySelectorAll('.chime-opt').forEach(b => {
+    b.classList.toggle('active', b.dataset.chime === localSoundCfg.chime);
+  });
+  // Show/hide custom URL card
+  const cu = document.getElementById('custom-url-card');
+  if (cu) cu.style.display = localSoundCfg.chime === 'custom' ? '' : 'none';
+}
+
+async function saveSoundCfg() {
+  const enabled = document.getElementById('snd-enabled')?.checked ?? true;
+  const volume  = parseInt(document.getElementById('snd-volume')?.value ?? 80);
+  const r = await api('/api/sound-config', { ...localSoundCfg, enabled, volume });
+  if (r) { localSoundCfg = r.sound; toast('Som atualizado!'); applySoundUI(); }
+}
+
+async function selectChime(chime, btn) {
+  document.querySelectorAll('.chime-opt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  localSoundCfg.chime = chime;
+  const cu = document.getElementById('custom-url-card');
+  if (cu) cu.style.display = chime === 'custom' ? '' : 'none';
+  const r = await api('/api/sound-config', { ...localSoundCfg, chime });
+  if (r) { localSoundCfg = r.sound; toast('Som atualizado!'); }
+  // Pré-visualiza o som no admin
+  previewChime(chime);
+}
+
+async function saveCustomUrl() {
+  const url = document.getElementById('snd-custom-url')?.value?.trim() || '';
+  const r = await api('/api/sound-config', { ...localSoundCfg, customUrl: url });
+  if (r) { localSoundCfg = r.sound; toast('URL salva!'); }
+}
+
+// Toca o som diretamente no admin para teste
+const LOCAL_CHIMES = {
+  default: (ctx, v) => { const t=ctx.currentTime; [[880,0,0.12],[880,0.15,0.12],[660,0.32,0.3]].forEach(([f,s,d])=>{ const o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g);g.connect(ctx.destination); o.type='sine';o.frequency.setValueAtTime(f,t+s); g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(.55*v,t+s+.02);g.gain.exponentialRampToValueAtTime(.001,t+s+d); o.start(t+s);o.stop(t+s+d+.05); }); },
+  ding:    (ctx, v) => { const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g);g.connect(ctx.destination); o.type='sine';o.frequency.setValueAtTime(1046,t); g.gain.setValueAtTime(.7*v,t);g.gain.exponentialRampToValueAtTime(.001,t+1.2); o.start(t);o.stop(t+1.3); },
+  beep:    (ctx, v) => { const t=ctx.currentTime; [0,.22].forEach(d=>{ const o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g);g.connect(ctx.destination); o.type='square';o.frequency.setValueAtTime(700,t+d); g.gain.setValueAtTime(.25*v,t+d);g.gain.exponentialRampToValueAtTime(.001,t+d+.18); o.start(t+d);o.stop(t+d+.2); }); },
+  fanfare: (ctx, v) => { const t=ctx.currentTime; [[523,0,.12],[659,.13,.12],[784,.26,.12],[1046,.39,.35]].forEach(([f,s,d])=>{ const o=ctx.createOscillator(),g=ctx.createGain(); o.connect(g);g.connect(ctx.destination); o.type='triangle';o.frequency.setValueAtTime(f,t+s); g.gain.setValueAtTime(.5*v,t+s);g.gain.exponentialRampToValueAtTime(.001,t+s+d); o.start(t+s);o.stop(t+s+d+.05); }); },
+};
+
+function previewChime(chime) {
+  ensureLocalAudioCtx();
+  const vol = (localSoundCfg.volume ?? 80) / 100;
+  if (chime === 'custom' && localSoundCfg.customUrl) {
+    const a = new Audio(localSoundCfg.customUrl); a.volume = vol; a.play().catch(()=>{});
+  } else {
+    LOCAL_CHIMES[chime]?.(localAudioCtx, vol);
+  }
+}
+
+function testSound() {
+  ensureLocalAudioCtx();
+  previewChime(localSoundCfg.chime || 'default');
+  toast('▶ Tocando som de teste...');
+}
+
+// Sincroniza UI quando admin recebe evento de som (ex: outro admin mudou)
+socket.on('sound-config', cfg => { localSoundCfg = cfg; applySoundUI(); });
+
+// Inicializa som ao entrar na página de som
+const origGoPage = window.goPage;
+window.goPage = (name, btn) => {
+  origGoPage?.(name, btn);
+  if (name === 'som') { loadSoundState(); }
+};
+
+loadSoundState();
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+async function issueTicket(serviceId) {
+  const name = document.getElementById('ticket-name').value;
+  const priority = document.getElementById('ticket-priority').checked;
+  const r = await api('/api/ticket', { serviceId, name, priority });
+  if (r) { toast(`Senha ${r.ticket.code} emitida!`); document.getElementById('ticket-name').value = ''; document.getElementById('ticket-priority').checked = false; }
+}
+async function callNext(counterId) { const r = await api('/api/call-next', { counterId }); if (r) toast(`Chamando ${r.ticket.code} — ${r.counter.name}`); }
+async function done(code)   { const r = await api('/api/done',   { code }); if (r) toast(`${code} finalizado!`); }
+async function skip(code)   { const r = await api('/api/skip',   { code }); if (r) toast(`${code} pulado`); }
+async function recall(code) { const r = await api('/api/recall', { code }); if (r) toast(`${code} rechamado!`); }
+
+async function setCounterStatus(id, status) {
+  await api('/api/counters', { action: 'update', counter: { id, status } });
+}
+async function removeCounter(id) {
+  if (!confirm('Remover este guichê?')) return;
+  await api('/api/counters', { action: 'remove', counter: { id } });
+}
+async function addCounter() {
+  const name = document.getElementById('new-counter-name').value.trim();
+  if (!name) return;
+  await api('/api/counters', { action: 'add', counter: { id: Date.now(), name, status: 'available', currentTicket: null } });
+  document.getElementById('new-counter-name').value = '';
+  toast(`${name} adicionado!`);
+}
+async function addService() {
+  const name   = document.getElementById('new-svc-name').value.trim();
+  const letter = document.getElementById('new-svc-letter').value.trim().toUpperCase();
+  const color  = document.getElementById('new-svc-color').value;
+  if (!name || !letter) { toast('Preencha nome e letra', true); return; }
+  const r = await api('/api/services', { action: 'add', service: { id: letter, name, letter, color } });
+  if (r) { toast(`Serviço ${name} adicionado!`); document.getElementById('new-svc-name').value = ''; document.getElementById('new-svc-letter').value = ''; }
+}
+async function removeService(id) {
+  if (!confirm('Remover serviço?')) return;
+  await api('/api/services', { action: 'remove', service: { id } });
+}
+async function saveConfig() {
+  const orgName    = document.getElementById('cfg-org-name').value;
+  const orgSubtitle = document.getElementById('cfg-org-sub').value;
+  const r = await api('/api/config', { orgName, orgSubtitle });
+  if (r) toast('Configurações salvas!');
+}
+async function resetDay() {
+  if (!confirm('Encerrar o dia? A fila será zerada.')) return;
+  await api('/api/reset', { what: 'day' });
+  toast('Dia encerrado!');
+}
+async function resetAll() {
+  if (!confirm('Reset COMPLETO? Contadores e histórico serão apagados.')) return;
+  await api('/api/reset', { what: 'all' });
+  toast('Sistema resetado!');
+}
+
+function svcColor(id) {
+  const s = (state.services || []).find(x => x.id === id);
+  return s ? s.color : 'var(--white)';
+}
+</script>
+</body>
+</html>

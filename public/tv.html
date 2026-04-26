@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QueueFlow — Painel TV</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600&family=Barlow+Condensed:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy:  #070E1C; --navy2: #0D1A30; --card:  #111E35;
+  --cyan:  #00C6FF; --white: #EEF3FF; --gray:  #7A8FAF;
+  --green: #00E676; --amber: #FFB300; --red:   #FF5252;
+}
+html, body { height: 100%; background: var(--navy); color: var(--white); font-family: 'Barlow', sans-serif; overflow: hidden; }
+body { display: flex; flex-direction: column; }
+
+#header {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--navy2); border-bottom: 2px solid var(--cyan);
+  padding: 0 3vw; height: 10vh; min-height: 60px;
+}
+.org-name { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(18px,3vw,36px); font-weight: 900; letter-spacing: 4px; text-transform: uppercase; }
+.org-subtitle { font-size: clamp(10px,1.2vw,14px); color: var(--gray); letter-spacing: 2px; }
+#clock { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(28px,5vw,64px); font-weight: 700; color: var(--cyan); letter-spacing: 2px; line-height: 1; text-align: right; }
+#date { font-size: clamp(10px,1vw,13px); color: var(--gray); letter-spacing: 2px; text-align: right; }
+
+#body { display: flex; flex: 1; overflow: hidden; }
+
+#main-calling {
+  flex: 1.4; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--navy2); border-right: 1px solid rgba(0,198,255,0.12); padding: 2vw; gap: 1.5vh;
+}
+.calling-label { font-size: clamp(11px,1vw,14px); font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: var(--cyan); }
+#main-ticket {
+  font-family: 'Barlow Condensed', sans-serif; font-size: clamp(80px,16vw,180px);
+  font-weight: 900; line-height: 1; color: var(--white); letter-spacing: -2px;
+  animation: pulse-glow 2.5s ease-in-out infinite;
+}
+#main-ticket.empty { font-size: clamp(24px,4vw,48px); color: var(--gray); font-weight: 300; letter-spacing: 2px; animation: none; }
+@keyframes pulse-glow {
+  0%,100% { text-shadow: 0 0 30px rgba(0,198,255,0.15); }
+  50%      { text-shadow: 0 0 80px rgba(0,198,255,0.5), 0 0 120px rgba(0,198,255,0.2); }
+}
+#main-counter {
+  background: var(--cyan); color: var(--navy);
+  font-family: 'Barlow Condensed', sans-serif; font-size: clamp(14px,2vw,22px); font-weight: 700;
+  letter-spacing: 3px; text-transform: uppercase; padding: 6px 24px; border-radius: 5px;
+}
+#main-service { font-size: clamp(12px,1.2vw,16px); color: var(--gray); letter-spacing: 2px; }
+
+#call-log {
+  width: clamp(140px,18vw,230px); background: var(--card);
+  border-right: 1px solid rgba(0,198,255,0.08);
+  padding: 2vh 1.5vw; display: flex; flex-direction: column; overflow: hidden;
+}
+.section-label {
+  font-size: clamp(9px,0.8vw,11px); font-weight: 600; letter-spacing: 3px;
+  text-transform: uppercase; color: var(--gray);
+  border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 1vh; margin-bottom: 1.5vh;
+}
+.log-item { display: flex; flex-direction: column; gap: 2px; padding: 1vh 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.log-item:nth-child(2) { opacity: 0.7; } .log-item:nth-child(3) { opacity: 0.5; } .log-item:nth-child(n+4) { display: none; }
+.log-code { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(20px,2.5vw,30px); font-weight: 700; }
+.log-counter { font-size: clamp(9px,0.9vw,11px); color: var(--cyan); letter-spacing: 1px; }
+.log-time { font-size: clamp(9px,0.8vw,10px); color: var(--gray); }
+
+#queue-panel { flex: 1; background: var(--navy); padding: 2vh 1.5vw; display: flex; flex-direction: column; overflow: hidden; }
+.queue-items { display: flex; flex-direction: column; gap: 1vh; overflow: hidden; flex: 1; }
+.q-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--card); border-radius: 6px; padding: 1.2vh 1.5vw;
+  border-left: 3px solid transparent; transition: all 0.4s;
+}
+.q-item:nth-child(1) { border-left-color: var(--cyan); }
+.q-item:nth-child(2) { opacity: 0.8; } .q-item:nth-child(3) { opacity: 0.6; }
+.q-item:nth-child(4) { opacity: 0.4; } .q-item:nth-child(n+5) { opacity: 0.25; }
+.q-code { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(22px,3vw,40px); font-weight: 700; }
+.q-service { font-size: clamp(9px,0.9vw,12px); color: var(--gray); letter-spacing: 1px; }
+.q-pos { font-size: clamp(10px,0.9vw,12px); color: var(--cyan); font-weight: 600; }
+.priority-tag { background: rgba(255,179,0,0.15); color: var(--amber); font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 3px; margin-left: 4px; }
+.empty-queue { color: var(--gray); text-align: center; padding: 3vh; font-size: clamp(12px,1.2vw,15px); }
+
+#counter-bar {
+  display: flex; background: var(--card); border-top: 1px solid rgba(0,198,255,0.1);
+  height: 10vh; min-height: 56px; overflow-x: auto;
+}
+.counter-cell {
+  flex: 1; min-width: 100px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; padding: 0 1vw;
+  border-right: 1px solid rgba(0,198,255,0.08);
+}
+.counter-cell:last-child { border-right: none; }
+.cc-name  { font-size: clamp(8px,0.8vw,10px); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); }
+.cc-ticket { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(20px,3vw,36px); font-weight: 700; color: var(--cyan); }
+.cc-ticket.empty { font-size: clamp(14px,1.5vw,18px); color: rgba(122,143,175,0.3); font-weight: 300; }
+.cc-status { font-size: clamp(7px,0.7vw,9px); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.s-available { color: var(--green); } .s-busy { color: var(--amber); } .s-closed { color: var(--red); }
+
+#ticker { background: rgba(0,198,255,0.07); border-top: 1px solid rgba(0,198,255,0.08); height: 4vh; min-height: 22px; display: flex; align-items: center; overflow: hidden; }
+.ticker-inner { white-space: nowrap; animation: ticker 40s linear infinite; font-size: clamp(9px,0.9vw,12px); color: var(--gray); letter-spacing: 1px; }
+@keyframes ticker { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+
+@keyframes flash-in { 0% { background: rgba(0,198,255,0.25); } 100% { background: transparent; } }
+.flash { animation: flash-in 0.6s ease-out; }
+</style>
+</head>
+<body>
+<div id="header">
+  <div>
+    <div class="org-name" id="org-name">QueueFlow</div>
+    <div class="org-subtitle" id="org-subtitle">Bem-vindo</div>
+  </div>
+  <div>
+    <div id="clock">--:--:--</div>
+    <div id="date"></div>
+  </div>
+</div>
+<div id="body">
+  <div id="main-calling">
+    <div class="calling-label">&#9654; Em Atendimento</div>
+    <div id="main-ticket" class="empty">Aguardando...</div>
+    <div id="main-counter" style="display:none"></div>
+    <div id="main-service"></div>
+  </div>
+  <div id="call-log">
+    <div class="section-label">Últimas chamadas</div>
+    <div id="log-list"></div>
+  </div>
+  <div id="queue-panel">
+    <div class="section-label">Próximas senhas</div>
+    <div class="queue-items" id="queue-items"></div>
+  </div>
+</div>
+<div id="counter-bar"></div>
+<div id="ticker"><span class="ticker-inner" id="ticker-text">Sistema QueueFlow — Retire sua senha e aguarde ser chamado</span></div>
+
+<script>
+const socket = io();
+let prevCalled = null;
+const statusMap = { available: 'Disponível', busy: 'Em atendimento', closed: 'Fechado' };
+
+// ── Audio Engine ──────────────────────────────────────────────────────────────
+let audioCtx = null;
+let soundCfg = { enabled: true, chime: 'default', volume: 80, customUrl: '' };
+
+function ensureAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+// Carrega config de som do servidor na abertura da página
+async function loadSoundConfig() {
+  try {
+    const res = await fetch('/api/sound-info');
+    const cfg = await res.json();
+    soundCfg = { ...soundCfg, ...cfg };
+    updateSoundBtn();
+  } catch(e) {}
+}
+
+// Sons embutidos gerados via Web Audio API
+const CHIMES = {
+  default: (ctx, vol) => {
+    const v = vol / 100;
+    const t = ctx.currentTime;
+    [[880, 0, 0.12], [880, 0.15, 0.12], [660, 0.32, 0.3]].forEach(([freq, start, dur]) => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t + start);
+      gain.gain.setValueAtTime(0, t + start);
+      gain.gain.linearRampToValueAtTime(0.55 * v, t + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + start + dur);
+      osc.start(t + start); osc.stop(t + start + dur + 0.05);
+    });
+  },
+  ding: (ctx, vol) => {
+    const v = vol / 100;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine'; osc.frequency.setValueAtTime(1046, t);
+    gain.gain.setValueAtTime(0.7 * v, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+    osc.start(t); osc.stop(t + 1.3);
+  },
+  beep: (ctx, vol) => {
+    const v = vol / 100;
+    const t = ctx.currentTime;
+    [0, 0.22].forEach(delay => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'square'; osc.frequency.setValueAtTime(700, t + delay);
+      gain.gain.setValueAtTime(0.25 * v, t + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.18);
+      osc.start(t + delay); osc.stop(t + delay + 0.2);
+    });
+  },
+  fanfare: (ctx, vol) => {
+    const v = vol / 100;
+    const t = ctx.currentTime;
+    [[523,0,0.12],[659,0.13,0.12],[784,0.26,0.12],[1046,0.39,0.35]].forEach(([f,s,d]) => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(f, t+s);
+      gain.gain.setValueAtTime(0.5 * v, t+s);
+      gain.gain.exponentialRampToValueAtTime(0.001, t+s+d);
+      osc.start(t+s); osc.stop(t+s+d+0.05);
+    });
+  },
+};
+
+async function playSound() {
+  if (!soundCfg.enabled) return;
+  ensureAudioCtx();
+  try {
+    // Se há URL customizada configurada, tenta tocar ela primeiro
+    if (soundCfg.chime === 'custom' && soundCfg.customUrl) {
+      const audio = new Audio(soundCfg.customUrl);
+      audio.volume = (soundCfg.volume || 80) / 100;
+      await audio.play();
+      return;
+    }
+    // Caso contrário usa o chime embutido
+    const chimeFn = CHIMES[soundCfg.chime] || CHIMES.default;
+    chimeFn(audioCtx, soundCfg.volume ?? 80);
+  } catch(e) { console.warn('Audio play failed:', e); }
+}
+
+function updateSoundBtn() {
+  const btn = document.getElementById('sound-btn');
+  if (!btn) return;
+  btn.innerHTML = soundCfg.enabled ? '🔊' : '🔇';
+  btn.style.opacity = soundCfg.enabled ? '1' : '0.5';
+}
+
+function buildSoundBtn() {
+  const btn = document.createElement('button');
+  btn.id = 'sound-btn';
+  btn.title = 'Clique para ativar/desativar som';
+  btn.style.cssText = `position:fixed;bottom:14px;right:14px;z-index:999;
+    background:rgba(0,198,255,0.15);border:1px solid rgba(0,198,255,0.3);
+    color:#00C6FF;border-radius:50%;width:44px;height:44px;font-size:20px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;`;
+  btn.innerHTML = '🔊';
+  btn.onclick = () => {
+    soundCfg.enabled = !soundCfg.enabled;
+    ensureAudioCtx();
+    updateSoundBtn();
+    if (soundCfg.enabled) playSound();
+  };
+  document.body.appendChild(btn);
+}
+
+// Recebe configuração de som do admin em tempo real
+socket.on('sound-config', (cfg) => {
+  soundCfg = { ...soundCfg, ...cfg };
+  updateSoundBtn();
+});
+
+loadSoundConfig();
+buildSoundBtn();
+
+socket.on('state', renderAll);
+
+function renderAll(s) {
+  document.getElementById('org-name').textContent = s.orgName || 'QueueFlow';
+  document.getElementById('org-subtitle').textContent = s.orgSubtitle || '';
+
+  const mainTicketEl = document.getElementById('main-ticket');
+  const mainCounterEl = document.getElementById('main-counter');
+  if (s.lastCalled) {
+    if (prevCalled !== s.lastCalled) {
+      mainTicketEl.classList.add('flash');
+      setTimeout(() => mainTicketEl.classList.remove('flash'), 700);
+      prevCalled = s.lastCalled;
+      playSound();  // ← TOCA O SOM AQUI
+    }
+    mainTicketEl.textContent = s.lastCalled; mainTicketEl.className = '';
+    mainCounterEl.textContent = s.lastCalledCounter || ''; mainCounterEl.style.display = '';
+    document.getElementById('main-service').textContent = s.lastCalledService || '';
+  } else {
+    mainTicketEl.textContent = 'Aguardando...'; mainTicketEl.className = 'empty';
+    mainCounterEl.style.display = 'none'; document.getElementById('main-service').textContent = '';
+  }
+
+  document.getElementById('log-list').innerHTML = (s.callLog || []).map(l =>
+    `<div class="log-item"><span class="log-code">${l.code}</span><span class="log-counter">${l.counter}</span><span class="log-time">${l.at}</span></div>`
+  ).join('') || '<div style="color:var(--gray);font-size:12px;padding:8px 0">Nenhuma chamada ainda</div>';
+
+  const waiting = (s.queue || []).filter(t => t.status === 'waiting');
+  document.getElementById('queue-items').innerHTML = waiting.length === 0
+    ? '<div class="empty-queue">Fila vazia</div>'
+    : waiting.slice(0, 7).map((t, i) => {
+        const svc = (s.services || []).find(x => x.id === t.serviceId);
+        return `<div class="q-item"><div>
+          <div class="q-code" style="color:${svc ? svc.color : 'var(--white)'}">${t.code}${t.priority ? '<span class="priority-tag">PREF</span>' : ''}</div>
+          <div class="q-service">${t.serviceName}</div></div>
+          <div class="q-pos">${i === 0 ? '◀ Próximo' : (i + 1) + 'º'}</div></div>`;
+      }).join('');
+
+  document.getElementById('counter-bar').innerHTML = (s.counters || []).map(c =>
+    `<div class="counter-cell"><div class="cc-name">${c.name}</div>
+    <div class="cc-ticket ${!c.currentTicket ? 'empty' : ''}">${c.currentTicket || '—'}</div>
+    <div class="cc-status s-${c.status}">${statusMap[c.status]}</div></div>`
+  ).join('');
+
+  const wc = waiting.length;
+  const svcStr = (s.services || []).map(x => `Serviço ${x.name}: Letra ${x.letter}`).join(' • ');
+  document.getElementById('ticker-text').innerHTML = `Sistema QueueFlow &nbsp;▸&nbsp; Senhas em espera: <b>${wc}</b> &nbsp;▸&nbsp; ${svcStr} &nbsp;▸&nbsp; Retire sua senha e aguarde ser chamado &nbsp;&nbsp;&nbsp;&nbsp;`;
+}
+
+setInterval(() => {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString('pt-BR');
+  document.getElementById('date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+}, 1000);
+</script>
+</body>
+</html>

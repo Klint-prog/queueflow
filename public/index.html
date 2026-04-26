@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>QueueFlow</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #070E1C; color: #EEF3FF; font-family: 'Barlow', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.container { text-align: center; padding: 40px 20px; }
+.logo { font-family: 'Barlow Condensed', sans-serif; font-size: 56px; font-weight: 900; letter-spacing: 4px; color: #00C6FF; margin-bottom: 8px; }
+.logo span { color: #EEF3FF; }
+.tagline { color: #7A8FAF; letter-spacing: 2px; font-size: 14px; margin-bottom: 48px; }
+.cards { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+.card { background: #111E35; border: 1px solid rgba(0,198,255,0.15); border-radius: 12px; padding: 32px 40px; text-decoration: none; color: inherit; transition: all 0.2s; width: 220px; }
+.card:hover { border-color: #00C6FF; background: #162240; transform: translateY(-3px); }
+.card-icon { font-size: 40px; margin-bottom: 12px; }
+.card-title { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+.card-desc { font-size: 13px; color: #7A8FAF; line-height: 1.5; }
+.card.tv .card-title { color: #00C6FF; }
+.card.admin .card-title { color: #FFB300; }
+.version { margin-top: 40px; font-size: 11px; color: rgba(122,143,175,0.5); letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="logo">Queue<span>Flow</span></div>
+  <div class="tagline">Sistema de Gerenciamento de Filas</div>
+  <div class="cards">
+    <a href="/tv" class="card tv">
+      <div class="card-icon">📺</div>
+      <div class="card-title">Painel TV</div>
+      <div class="card-desc">Exibição para tela cheia. Conecte na TV da recepção.</div>
+    </a>
+    <a href="/admin" class="card admin">
+      <div class="card-icon">⚙️</div>
+      <div class="card-title">Administração</div>
+      <div class="card-desc">Painel de controle. Gerencie filas, guichês e configurações.</div>
+    </a>
+  </div>
+  <div class="version">QueueFlow v1.0 — Powered by Node.js + Socket.io</div>
+</div>
+</body>
+</html>
