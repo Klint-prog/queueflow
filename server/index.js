@@ -3,6 +3,29 @@ const http = require('http');
 const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+// Carrega .env local sem dependência extra. Variáveis já definidas no ambiente vencem.
+function loadEnvFile(file) {
+  try {
+    if (!fs.existsSync(file)) return;
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+      if (process.env[key] !== undefined) continue;
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      process.env[key] = val;
+    }
+  } catch (e) { console.error('Env load error:', e.message); }
+}
+loadEnvFile(path.join(__dirname, '..', '.env'));
 
 const app = express();
 const server = http.createServer(app);
@@ -14,7 +37,203 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "..", "public")));
 
 app.get("/tv",    (req, res) => res.sendFile(path.join(__dirname, "..", "public", "tv.html")));
-app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "..", "public", "admin.html")));;
+app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "..", "public", "admin.html")));
+
+// ── Admin auth ───────────────────────────────────────────────────────────────
+// Sem ADMIN_PASSWORD o servidor recusa toda ação de admin (fail closed).
+// Não há senha padrão e nada é impresso além do aviso.
+const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
+const adminAuthEnabled = ADMIN_PASSWORD.length > 0;
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const COOKIE_NAME = 'qf_admin';
+const LOGIN_WINDOW_MS = 60 * 1000;
+const LOGIN_MAX = 5;
+
+const sessions = new Map();       // token -> expiresAt (ms)
+const loginAttempts = new Map();  // ip -> { count, resetAt }
+const adminHandlers = new Map();  // path -> handler (reusado pelos eventos socket)
+
+if (!adminAuthEnabled) {
+  console.warn('⚠️  ADMIN_PASSWORD não definida. Ações de administrador estão DESATIVADAS.');
+  console.warn('   Defina ADMIN_PASSWORD no ambiente (veja .env.example) para usar o painel admin.');
+}
+
+function passwordsMatch(input, expected) {
+  const digest = (value) => crypto.createHash('sha256').update(String(value), 'utf8').digest();
+  return crypto.timingSafeEqual(digest(input), digest(expected));
+}
+
+function pruneSessions() {
+  const now = Date.now();
+  for (const [token, exp] of sessions) {
+    if (exp <= now) sessions.delete(token);
+  }
+}
+
+function createSession() {
+  pruneSessions();
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(token, Date.now() + SESSION_TTL_MS);
+  return token;
+}
+
+function sessionValid(token) {
+  if (!token || typeof token !== 'string' || token.length > 200) return false;
+  const exp = sessions.get(token);
+  if (!exp) return false;
+  if (exp <= Date.now()) { sessions.delete(token); return false; }
+  return true;
+}
+
+function destroySession(token) {
+  if (token) sessions.delete(token);
+}
+
+function parseCookies(header) {
+  const out = {};
+  if (!header || typeof header !== 'string') return out;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    const key = part.slice(0, i).trim();
+    if (!key) continue;
+    try { out[key] = decodeURIComponent(part.slice(i + 1).trim()); }
+    catch { out[key] = part.slice(i + 1).trim(); }
+  }
+  return out;
+}
+
+function tokensFromReq(req) {
+  const tokens = [];
+  const auth = req.headers.authorization || '';
+  if (typeof auth === 'string' && auth.startsWith('Bearer ')) tokens.push(auth.slice(7).trim());
+  const cookie = parseCookies(req.headers.cookie)[COOKIE_NAME];
+  if (cookie) tokens.push(cookie);
+  return tokens;
+}
+
+function requestIsAdmin(req) {
+  return tokensFromReq(req).some(sessionValid);
+}
+
+function clientIp(req) {
+  let ip = (req.socket && req.socket.remoteAddress) || 'unknown';
+  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+  return ip;
+}
+
+function loginRateLimited(ip) {
+  const now = Date.now();
+  let rec = loginAttempts.get(ip);
+  if (!rec || now >= rec.resetAt) {
+    rec = { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+    loginAttempts.set(ip, rec);
+  }
+  rec.count += 1;
+  if (loginAttempts.size > 2000) {
+    for (const [key, value] of loginAttempts) {
+      if (now >= value.resetAt) loginAttempts.delete(key);
+    }
+  }
+  return rec.count > LOGIN_MAX;
+}
+
+function cookieSuffix(req, maxAge) {
+  const secure = !!(req.secure || req.headers['x-forwarded-proto'] === 'https');
+  return [
+    'HttpOnly',
+    'SameSite=Strict',
+    'Path=/',
+    `Max-Age=${maxAge}`,
+    secure ? 'Secure' : '',
+  ].filter(Boolean).join('; ');
+}
+
+function setSessionCookie(req, res, token) {
+  res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieSuffix(req, Math.floor(SESSION_TTL_MS / 1000))}`);
+}
+
+function clearSessionCookie(req, res) {
+  res.append('Set-Cookie', `${COOKIE_NAME}=; ${cookieSuffix(req, 0)}`);
+}
+
+function requireAdmin(req, res, next) {
+  if (!adminAuthEnabled) {
+    return res.status(503).json({ error: 'Ações de administrador desativadas: defina ADMIN_PASSWORD.' });
+  }
+  if (!requestIsAdmin(req)) {
+    return res.status(401).json({ error: 'Não autorizado' });
+  }
+  next();
+}
+
+function adminRoute(path, handler) {
+  adminHandlers.set(path, handler);
+  app.post(path, requireAdmin, handler);
+}
+
+function runHandler(handler, body) {
+  return new Promise((resolve) => {
+    let statusCode = 200;
+    let settled = false;
+    const finish = (payload) => {
+      if (settled) return;
+      settled = true;
+      resolve({ status: statusCode, body: payload });
+    };
+    const res = {
+      status(code) { statusCode = code; return this; },
+      json(payload) { finish(payload); return this; },
+      set() { return this; },
+      append() { return this; },
+    };
+    const req = { body: body && typeof body === 'object' ? body : {}, headers: {} };
+    try {
+      const ret = handler(req, res);
+      if (ret && typeof ret.then === 'function') {
+        ret.then(() => { if (!settled) finish({ ok: true }); }, (e) => finish({ error: e.message }));
+      }
+    } catch (e) {
+      statusCode = 500;
+      finish({ error: e.message });
+    }
+  });
+}
+
+const ADMIN_SOCKET_ACTIONS = {
+  ticket: '/api/ticket',
+  'issue-ticket': '/api/ticket',
+  'call-next': '/api/call-next',
+  done: '/api/done',
+  skip: '/api/skip',
+  recall: '/api/recall',
+  config: '/api/config',
+  services: '/api/services',
+  counters: '/api/counters',
+  reset: '/api/reset',
+  'sound-config': '/api/sound-config',
+};
+
+function tokensFromHandshake(socket) {
+  const tokens = [];
+  const auth = (socket.handshake && socket.handshake.auth) || {};
+  if (typeof auth.token === 'string' && auth.token) tokens.push(auth.token);
+  const header = (socket.handshake.headers && socket.handshake.headers.authorization) || '';
+  if (typeof header === 'string' && header.startsWith('Bearer ')) tokens.push(header.slice(7).trim());
+  const cookieHeader = socket.handshake.headers && socket.handshake.headers.cookie;
+  const cookie = parseCookies(cookieHeader)[COOKIE_NAME];
+  if (cookie) tokens.push(cookie);
+  return tokens;
+}
+
+function applySocketAuth(socket, extraToken) {
+  const tokens = tokensFromHandshake(socket);
+  if (extraToken) tokens.unshift(extraToken);
+  const token = tokens.find(sessionValid) || '';
+  socket.data.token = token;
+  socket.data.admin = !!token;
+  return socket.data.admin;
+}
 
 // ── Persistence ─────────────────────────────────────────────────────────────
 const DATA_FILE = path.join(__dirname, '..', 'data', 'state.json');
@@ -93,11 +312,42 @@ function getCounter(id) { return state.counters.find(c => c.id === id); }
 
 // ── REST API ─────────────────────────────────────────────────────────────────
 
-// Current full state
+app.post('/api/login', (req, res) => {
+  if (loginRateLimited(clientIp(req))) {
+    res.set('Retry-After', '60');
+    return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
+  }
+  if (!adminAuthEnabled) {
+    return res.status(503).json({ error: 'Autenticação não configurada. Defina a variável ADMIN_PASSWORD.' });
+  }
+  const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
+  if (!password || password.length > 1024 || !passwordsMatch(password, ADMIN_PASSWORD)) {
+    return res.status(401).json({ error: 'Senha incorreta' });
+  }
+  const token = createSession();
+  setSessionCookie(req, res, token);
+  res.json({ ok: true, token, expiresIn: Math.floor(SESSION_TTL_MS / 1000) });
+});
+
+app.post('/api/logout', (req, res) => {
+  for (const token of tokensFromReq(req)) destroySession(token);
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/session', (req, res) => {
+  if (!adminAuthEnabled) {
+    return res.status(503).json({ error: 'Autenticação não configurada. Defina a variável ADMIN_PASSWORD.' });
+  }
+  if (!requestIsAdmin(req)) return res.status(401).json({ error: 'Não autorizado' });
+  res.json({ ok: true });
+});
+
+// Current full state (leitura pública: TV e painel)
 app.get('/api/state', (req, res) => res.json(sanitizeForClient(state)));
 
 // Issue ticket
-app.post('/api/ticket', (req, res) => {
+adminRoute('/api/ticket', (req, res) => {
   const { serviceId, priority = false, name = '' } = req.body;
   const svc = getService(serviceId);
   if (!svc) return res.status(400).json({ error: 'Serviço inválido' });
@@ -135,7 +385,7 @@ app.post('/api/ticket', (req, res) => {
 });
 
 // Call next for a counter
-app.post('/api/call-next', (req, res) => {
+adminRoute('/api/call-next', (req, res) => {
   const { counterId } = req.body;
   const counter = getCounter(counterId);
   if (!counter) return res.status(400).json({ error: 'Guichê inválido' });
@@ -177,7 +427,7 @@ app.post('/api/call-next', (req, res) => {
 });
 
 // Finish a ticket (mark as done)
-app.post('/api/done', (req, res) => {
+adminRoute('/api/done', (req, res) => {
   const { code } = req.body;
   const ticket = state.queue.find(t => t.code === code);
   if (!ticket) return res.status(404).json({ error: 'Senha não encontrada' });
@@ -194,7 +444,7 @@ app.post('/api/done', (req, res) => {
 });
 
 // Skip / no-show
-app.post('/api/skip', (req, res) => {
+adminRoute('/api/skip', (req, res) => {
   const { code } = req.body;
   const ticket = state.queue.find(t => t.code === code);
   if (!ticket) return res.status(404).json({ error: 'Senha não encontrada' });
@@ -211,7 +461,7 @@ app.post('/api/skip', (req, res) => {
 });
 
 // Re-call (call same ticket again on TV)
-app.post('/api/recall', (req, res) => {
+adminRoute('/api/recall', (req, res) => {
   const { code } = req.body;
   const ticket = state.queue.find(t => t.code === code && t.status === 'serving');
   if (!ticket) return res.status(404).json({ error: 'Senha não em atendimento' });
@@ -224,7 +474,7 @@ app.post('/api/recall', (req, res) => {
 });
 
 // Update config (orgName, services, counters)
-app.post('/api/config', (req, res) => {
+adminRoute('/api/config', (req, res) => {
   const { orgName, orgSubtitle, theme } = req.body;
   if (orgName !== undefined) state.orgName = orgName;
   if (orgSubtitle !== undefined) state.orgSubtitle = orgSubtitle;
@@ -234,7 +484,7 @@ app.post('/api/config', (req, res) => {
 });
 
 // Add / remove service
-app.post('/api/services', (req, res) => {
+adminRoute('/api/services', (req, res) => {
   const { action, service } = req.body;
   if (action === 'add') {
     if (state.services.find(s => s.id === service.id || s.name === service.name))
@@ -248,7 +498,7 @@ app.post('/api/services', (req, res) => {
 });
 
 // Add / remove / update counter
-app.post('/api/counters', (req, res) => {
+adminRoute('/api/counters', (req, res) => {
   const { action, counter } = req.body;
   if (action === 'add') {
     state.counters.push({ ...counter, currentTicket: null });
@@ -263,7 +513,7 @@ app.post('/api/counters', (req, res) => {
 });
 
 // Reset day (clear queue, history, sequences)
-app.post('/api/reset', (req, res) => {
+adminRoute('/api/reset', (req, res) => {
   const { what } = req.body; // 'day' | 'all'
   state.queue = [];
   state.history = [];
@@ -362,7 +612,7 @@ app.get('/api/sound-info', (req, res) => {
 });
 
 // Update sound config from Admin — broadcasts to all TVs via socket
-app.post('/api/sound-config', (req, res) => {
+adminRoute('/api/sound-config', (req, res) => {
   const { enabled, chime, volume, customUrl } = req.body;
   if (!state.sound) state.sound = { enabled: true, chime: 'default', volume: 80, customUrl: '' };
   if (enabled  !== undefined) state.sound.enabled   = enabled;
@@ -376,10 +626,44 @@ app.post('/api/sound-config', (req, res) => {
 });
 
 // ── Socket.io ─────────────────────────────────────────────────────────────────
+// Conexões anônimas (TV, leitura) continuam abertas. Eventos que alteram estado
+// exigem sessão de admin válida no handshake, no cookie ou via `authenticate`.
 io.on('connection', (socket) => {
-  console.log(`Client connected: ${socket.id}`);
+  applySocketAuth(socket);
+  console.log(`Client connected: ${socket.id}${socket.data.admin ? ' (admin)' : ''}`);
   socket.emit('state', sanitizeForClient(state));
   socket.emit('sound-config', state.sound || { enabled: true, chime: 'default', volume: 80, customUrl: '' });
+
+  socket.on('authenticate', (payload, ack) => {
+    if (typeof payload === 'function') { ack = payload; payload = {}; }
+    const token = payload && typeof payload.token === 'string' ? payload.token : '';
+    const ok = applySocketAuth(socket, token);
+    const result = ok ? { ok: true } : { error: 'Não autorizado' };
+    if (!ok) socket.emit('admin-error', result);
+    if (typeof ack === 'function') ack(result);
+  });
+
+  socket.on('deauthenticate', () => {
+    socket.data.token = '';
+    socket.data.admin = false;
+  });
+
+  for (const [event, path] of Object.entries(ADMIN_SOCKET_ACTIONS)) {
+    socket.on(event, async (payload, ack) => {
+      if (typeof payload === 'function') { ack = payload; payload = {}; }
+      const token = payload && typeof payload.token === 'string' ? payload.token : '';
+      const allowed = adminAuthEnabled && applySocketAuth(socket, token || socket.data.token);
+      if (!allowed) {
+        const err = { error: 'Não autorizado' };
+        socket.emit('admin-error', err);
+        if (typeof ack === 'function') ack(err);
+        return;
+      }
+      const result = await runHandler(adminHandlers.get(path), payload);
+      if (result.status >= 400) socket.emit('admin-error', result.body);
+      if (typeof ack === 'function') ack({ ...result.body, status: result.status });
+    });
+  }
 
   socket.on('disconnect', () => {
     console.log(`Client disconnected: ${socket.id}`);
@@ -392,5 +676,9 @@ server.listen(PORT, () => {
   console.log(`\n🟢 QueueFlow server running on http://0.0.0.0:${PORT}`);
   console.log(`   TV Display  → http://localhost:${PORT}/tv`);
   console.log(`   Admin Panel → http://localhost:${PORT}/admin`);
-  console.log(`   API         → http://localhost:${PORT}/api/state\n`);
+  console.log(`   API         → http://localhost:${PORT}/api/state`);
+  console.log(adminAuthEnabled
+    ? '   Admin auth  → ativa (sessão de 12h; POST e eventos de admin exigem login)'
+    : '   Admin auth  → DESATIVADA (defina ADMIN_PASSWORD)');
+  console.log('');
 });

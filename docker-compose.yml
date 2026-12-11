@@ -11,6 +11,9 @@ services:
     environment:
       - PORT=3000
       - NODE_ENV=production
+      # Senha do painel admin. O Compose lê o .env da pasta (não versionado)
+      # e injeta o valor. Sem ADMIN_PASSWORD o servidor recusa ações de admin.
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
     networks:
       - queueflow_net
 

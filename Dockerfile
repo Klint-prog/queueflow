@@ -5,9 +5,12 @@ LABEL description="Sistema de Gerenciamento de Filas de Atendimento"
 
 WORKDIR /app
 
+# Dependências travadas por server/package-lock.json (npm ci).
+# ADMIN_PASSWORD é só variável de runtime (compose ou -e). Não use ARG:
+# a senha não deve entrar nas camadas da imagem.
 COPY server/package*.json ./server/
 WORKDIR /app/server
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 WORKDIR /app
 
 COPY server/ ./server/

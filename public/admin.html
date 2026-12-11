@@ -188,14 +188,50 @@ input[type=checkbox] { accent-color: var(--cyan); width: 20px; height: 20px; cur
   #toast { left: 12px; right: 12px; text-align: center; bottom: 16px; }
 }
 @media (max-width: 420px) { .counter-grid { grid-template-columns: 1fr; } }
+
+/* ── Login: mesmo vidro e gradiente de theme.css ── */
+#login-screen {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+#login-screen[hidden] { display: none !important; }
+#login-form {
+  width: min(420px, 100%);
+  padding: 36px 28px 28px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+#login-form .brand { font-size: 42px; text-align: center; display: block; }
+#login-lead { text-align: center; color: var(--gray); font-size: 14px; letter-spacing: .4px; margin-top: -6px; }
+#login-form label { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gray); }
+#login-form .inp { width: 100%; min-width: 0; }
+#login-form .btn { width: 100%; margin-top: 4px; }
+#login-error { color: var(--red); font-size: 14px; font-weight: 600; }
+body.locked #topbar, body.locked #layout { display: none !important; }
+button.tv-link { font-family: inherit; cursor: pointer; color: var(--white); }
+@media (max-width: 800px) {
+  #login-form { padding: 28px 18px 20px; }
+  #login-form .brand { font-size: 34px; }
+}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="login-screen">
+  <form id="login-form" class="glass" autocomplete="on">
+    <div class="brand">Queue<span>Flow</span></div>
+    <p id="login-lead">Painel administrativo</p>
+    <label for="login-password">Senha</label>
+    <input class="inp" id="login-password" type="password" name="password" autocomplete="current-password" placeholder="Senha de administrador" required>
+    <p id="login-error" hidden></p>
+    <button class="btn btn-primary" type="submit">Entrar</button>
+  </form>
+</div>
 <div id="topbar">
   <div class="brand">Queue<span>Flow</span> <span style="font-size:13px;color:var(--gray);font-weight:400;letter-spacing:1px;">Admin</span></div>
   <div class="topbar-right">
     <div class="conn-dot" id="conn-dot"></div>
     <span class="conn-label" id="conn-label">Conectando...</span>
+    <button type="button" class="tv-link" id="logout-btn">Sair</button>
     <a href="/tv" target="_blank" class="tv-link">&#128250; Abrir TV</a>
   </div>
 </div>
@@ -381,14 +417,53 @@ input[type=checkbox] { accent-color: var(--cyan); width: 20px; height: 20px; cur
 <div id="toast"></div>
 
 <script>
-const socket = io();
+const TOKEN_KEY = 'qf_admin_token';
+function authToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
+function setAuthToken(token) {
+  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  else sessionStorage.removeItem(TOKEN_KEY);
+}
+
+const socket = io({ auth: { token: authToken() } });
 let state = {};
 
 const statusMap = { available: 'Disponível', busy: 'Em atendimento', closed: 'Fechado' };
 
-socket.on('connect',    () => setConn(true));
+socket.on('connect', () => {
+  setConn(true);
+  const token = authToken();
+  if (token) socket.emit('authenticate', { token });
+});
 socket.on('disconnect', () => setConn(false));
 socket.on('state', s => { state = s; render(); });
+socket.on('admin-error', (err) => {
+  const msg = (err && err.error) || '';
+  if (/autorizado|ADMIN_PASSWORD|desativad/i.test(msg)) showLogin(msg);
+});
+
+function syncSocketAuth() {
+  const token = authToken();
+  socket.auth = { token };
+  if (!socket.connected) return;
+  if (token) socket.emit('authenticate', { token });
+  else socket.emit('deauthenticate');
+}
+
+function showLogin(message) {
+  document.body.classList.add('locked');
+  const screen = document.getElementById('login-screen');
+  if (screen) screen.hidden = false;
+  const err = document.getElementById('login-error');
+  if (!err) return;
+  if (message) { err.hidden = false; err.textContent = message; }
+  else { err.hidden = true; err.textContent = ''; }
+}
+
+function hideLogin() {
+  document.body.classList.remove('locked');
+  const screen = document.getElementById('login-screen');
+  if (screen) screen.hidden = true;
+}
 
 function setConn(ok) {
   document.getElementById('conn-dot').className = 'conn-dot' + (ok ? '' : ' off');
@@ -405,8 +480,22 @@ function goPage(name, btn) {
 
 async function api(path, body) {
   try {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const d = await r.json();
+    const headers = { 'Content-Type': 'application/json' };
+    const token = authToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const r = await fetch(path, {
+      method: 'POST',
+      headers,
+      credentials: 'same-origin',
+      body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      setAuthToken('');
+      syncSocketAuth();
+      showLogin(d.error || 'Sessão expirada. Entre novamente.');
+      return null;
+    }
     if (!r.ok) { toast(d.error || 'Erro', true); return null; }
     return d;
   } catch(e) { toast('Erro de conexão', true); return null; }
@@ -700,6 +789,63 @@ function svcColor(id) {
   const s = (state.services || []).find(x => x.id === id);
   return s ? s.color : 'var(--white)';
 }
+
+document.getElementById('login-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const password = document.getElementById('login-password').value;
+  const err = document.getElementById('login-error');
+  err.hidden = true;
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ password }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      err.hidden = false;
+      err.textContent = d.error || 'Não foi possível entrar';
+      return;
+    }
+    if (d.token) setAuthToken(d.token);
+    document.getElementById('login-password').value = '';
+    hideLogin();
+    syncSocketAuth();
+    toast('Sessão iniciada');
+  } catch (e) {
+    err.hidden = false;
+    err.textContent = 'Erro de conexão';
+  }
+});
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = authToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    await fetch('/api/logout', { method: 'POST', headers, credentials: 'same-origin', body: '{}' });
+  } catch (e) { /* segue para a tela de login mesmo se a rede falhar */ }
+  setAuthToken('');
+  syncSocketAuth();
+  showLogin();
+});
+
+(async function restoreSession() {
+  try {
+    const headers = {};
+    const token = authToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    const r = await fetch('/api/session', { headers, credentials: 'same-origin' });
+    if (r.ok) { hideLogin(); syncSocketAuth(); return; }
+    const d = await r.json().catch(() => ({}));
+    setAuthToken('');
+    showLogin(r.status === 503 ? (d.error || 'Admin desativado') : '');
+    return;
+  } catch (e) { /* mostra o login */ }
+  setAuthToken('');
+  showLogin();
+})();
 </script>
 </body>
 </html>
