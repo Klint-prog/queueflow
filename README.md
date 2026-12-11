@@ -75,7 +75,7 @@ A senha fica só na variável de ambiente `ADMIN_PASSWORD` (veja `.env.example`)
 - `POST /api/login` com `{ "password": "..." }` devolve um token aleatório (`crypto.randomBytes`) e grava o cookie `qf_admin` (`HttpOnly`, `SameSite=Strict`, 12 horas). O atributo `Secure` só é enviado em HTTPS, para o painel seguir funcionando em `http://IP:3000`. O painel também guarda o token em `sessionStorage` e o envia em `Authorization: Bearer`.
 - `POST /api/logout` encerra a sessão.
 - A comparação da senha usa `crypto.timingSafeEqual` (sobre o hash SHA-256, para os tamanhos serem iguais).
-- `/api/login` aceita no máximo 5 tentativas por minuto por IP (memória do processo).
+- `/api/login` aceita no máximo 5 senhas incorretas por minuto por IP (memória do processo). Um login bem-sucedido não consome esse limite. Atrás do Nginx opcional, o IP é o cabeçalho `X-Real-IP` quando a conexão chega de localhost ou da rede Docker (`172.16.0.0/12`); um cliente direto em `10/8` ou `192.168/16` não escolhe o próprio limite enviando esse cabeçalho.
 - Se `ADMIN_PASSWORD` não estiver definida, o login responde 503 e os POST de admin também. O console mostra um aviso. Nenhuma senha temporária é gerada.
 
 Rotas públicas (sem login): páginas `/`, `/tv` e `/admin` (a tela de login), `GET /api/state`, `GET /api/sound-info` e `GET /api/news`. A TV continua recebendo o evento `state` sem autenticar.

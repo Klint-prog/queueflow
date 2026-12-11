@@ -116,13 +116,51 @@ function requestIsAdmin(req) {
   return tokensFromReq(req).some(sessionValid);
 }
 
-function clientIp(req) {
-  let ip = (req.socket && req.socket.remoteAddress) || 'unknown';
-  if (ip.startsWith('::ffff:')) ip = ip.slice(7);
+function normalizeIp(ip) {
+  let host = String(ip || '').trim();
+  if (host.startsWith('::ffff:')) host = host.slice(7);
+  return host;
+}
+
+// O Nginx opcional deste repositório fala com o Node a partir da rede Docker
+// (172.16.0.0/12) ou de localhost e coloca o cliente em X-Real-IP. Só esse par
+// é tratado como proxy: um cliente em 10/8 ou 192.168/16 não escolhe o próprio
+// balde enviando o cabeçalho direto ao Node.
+function isTrustedProxyPeer(ip) {
+  if (ip === '127.0.0.1' || ip === '::1') return true;
+  const lower = ip.toLowerCase();
+  if (lower.startsWith('fe80:') || ip.startsWith('169.254.')) return true;
+  const match = ip.match(/^172\.(\d+)\./);
+  if (!match) return false;
+  const second = Number(match[1]);
+  return second >= 16 && second <= 31;
+}
+
+function forwardedClientIp(req) {
+  const real = req.headers['x-real-ip'];
+  if (typeof real !== 'string') return '';
+  const ip = normalizeIp(real.split(',')[0]);
+  if (!ip || ip.length > 64 || !/^[0-9a-f:.]+$/i.test(ip)) return '';
   return ip;
 }
 
-function loginRateLimited(ip) {
+function clientIp(req) {
+  const remote = normalizeIp((req.socket && req.socket.remoteAddress) || 'unknown');
+  if (isTrustedProxyPeer(remote)) {
+    const forwarded = forwardedClientIp(req);
+    if (forwarded) return forwarded;
+  }
+  return remote;
+}
+
+function loginFailureLimited(ip) {
+  const now = Date.now();
+  const rec = loginAttempts.get(ip);
+  if (!rec || now >= rec.resetAt) return false;
+  return rec.count >= LOGIN_MAX;
+}
+
+function recordLoginFailure(ip) {
   const now = Date.now();
   let rec = loginAttempts.get(ip);
   if (!rec || now >= rec.resetAt) {
@@ -135,7 +173,6 @@ function loginRateLimited(ip) {
       if (now >= value.resetAt) loginAttempts.delete(key);
     }
   }
-  return rec.count > LOGIN_MAX;
 }
 
 function cookieSuffix(req, maxAge) {
@@ -313,7 +350,8 @@ function getCounter(id) { return state.counters.find(c => c.id === id); }
 // ── REST API ─────────────────────────────────────────────────────────────────
 
 app.post('/api/login', (req, res) => {
-  if (loginRateLimited(clientIp(req))) {
+  const ip = clientIp(req);
+  if (loginFailureLimited(ip)) {
     res.set('Retry-After', '60');
     return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
   }
@@ -322,6 +360,7 @@ app.post('/api/login', (req, res) => {
   }
   const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
   if (!password || password.length > 1024 || !passwordsMatch(password, ADMIN_PASSWORD)) {
+    recordLoginFailure(ip);
     return res.status(401).json({ error: 'Senha incorreta' });
   }
   const token = createSession();
