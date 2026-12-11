@@ -1,9 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="padrao">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#06070f">
+<script id="qf-theme-boot">
+(function () {
+  var KEY = 'qf_theme';
+  var ALIAS = { padrao: 'padrao', 'padrão': 'padrao', claro: 'claro', escuro: 'escuro', contraste: 'contraste', 'alto-contraste': 'contraste', alto_contraste: 'contraste' };
+  var COLOR = { padrao: '#06070f', claro: '#f4f6fb', escuro: '#10141c', contraste: '#000000' };
+  function norm(v) {
+    if (!v) return '';
+    return ALIAS[String(v).trim().toLowerCase()] || '';
+  }
+  var q = '';
+  try { q = new URLSearchParams(location.search).get('tema') || ''; } catch (e) {}
+  var stored = '';
+  try { stored = localStorage.getItem(KEY) || ''; } catch (e) {}
+  var id = norm(q) || norm(stored) || 'padrao';
+  document.documentElement.setAttribute('data-theme', id);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && COLOR[id]) meta.setAttribute('content', COLOR[id]);
+  if (norm(q)) { try { localStorage.setItem(KEY, id); } catch (e) {} }
+})();
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <title>QueueFlow — Painel TV</title>
@@ -12,15 +32,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
+<script src="/theme.js" defer></script>
 <style>
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1.4vw; gap: 1.2vh; }
 
 /* ── Cabeçalho ── */
-#header { display: flex; align-items: center; justify-content: space-between; padding: 1vh 2vw; flex-shrink: 0; gap: 2vw; }
+#header { display: flex; align-items: center; justify-content: space-between; padding: 1vh 2vw; flex-shrink: 0; gap: 2vw; position: relative; z-index: 20; overflow: visible; }
+#header .qf-theme-menu { position: relative; left: auto; bottom: auto; display: flex; justify-content: flex-end; margin-top: .6vh; z-index: 30; }
+#header .qf-theme-toggle { min-height: 40px; padding: 0 12px; font-size: clamp(12px, 1vw, 15px); opacity: .8; }
+#header .qf-theme-pop { top: calc(100% + 8px); bottom: auto; right: 0; left: auto; }
 .brand-wrap { display: flex; align-items: center; gap: 1.2vw; min-width: 0; }
 .brand-mark { width: clamp(34px, 3.6vw, 60px); aspect-ratio: 1; border-radius: 30%; background: var(--grad); display: grid; place-items: center;
-  font-family: var(--font-num); font-weight: 900; font-size: clamp(18px, 2vw, 34px); color: #06070f; box-shadow: 0 0 30px rgba(139,92,246,.55); flex-shrink: 0; }
+  font-family: var(--font-num); font-weight: 900; font-size: clamp(18px, 2vw, 34px); color: var(--on-accent); box-shadow: var(--btn-shadow); flex-shrink: 0; }
 .org-name { font-family: var(--font-num); font-size: clamp(20px, 2.8vw, 48px); font-weight: 900; letter-spacing: 3px; text-transform: uppercase; line-height: 1.05;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .org-subtitle { font-size: clamp(11px, 1.1vw, 18px); color: var(--gray); letter-spacing: 2px; text-transform: uppercase; }
@@ -39,20 +63,20 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 
 /* ── Chamada principal ── */
 #hero { flex: 1; position: relative; align-items: center; justify-content: center; text-align: center; gap: 1.6vh; overflow: hidden;
-  background: linear-gradient(160deg, rgba(34,211,255,.10), rgba(139,92,246,.10) 50%, rgba(255,61,203,.10)); }
+  background: var(--hero-bg); }
 .calling-label { position: relative; z-index: 2; font-size: clamp(12px, 1.2vw, 20px); font-weight: 700; letter-spacing: 6px; text-transform: uppercase; color: var(--cyan);
   display: flex; align-items: center; gap: .8em; }
 .live-dot { width: .7em; height: .7em; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(45,255,154,.7); animation: live 1.8s infinite; }
 @keyframes live { 70% { box-shadow: 0 0 0 .8em rgba(45,255,154,0); } 100% { box-shadow: 0 0 0 0 rgba(45,255,154,0); } }
 #main-ticket { position: relative; z-index: 2; font-family: var(--font-num); font-weight: 900; line-height: .95; letter-spacing: -2px;
   font-size: clamp(90px, min(17vw, 34vh), 360px);
-  background: linear-gradient(180deg, #ffffff 25%, #a5f0ff 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+  background: var(--ticket-fill); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
   filter: drop-shadow(0 0 30px rgba(34,211,255,.35)); animation: glow 3s ease-in-out infinite; }
 #main-ticket.empty { font-size: clamp(28px, 4vw, 70px); font-weight: 400; letter-spacing: 2px; animation: none; filter: none;
   background: none; -webkit-text-fill-color: var(--gray); color: var(--gray); }
 @keyframes glow { 0%,100% { filter: drop-shadow(0 0 22px rgba(34,211,255,.25)); } 50% { filter: drop-shadow(0 0 60px rgba(139,92,246,.7)); } }
-#main-counter { position: relative; z-index: 2; background: var(--grad); color: #06070f; font-family: var(--font-num); font-size: clamp(18px, 2.6vw, 46px); font-weight: 900;
-  letter-spacing: 4px; text-transform: uppercase; padding: .15em .9em; border-radius: 999px; box-shadow: 0 8px 40px rgba(139,92,246,.5); }
+#main-counter { position: relative; z-index: 2; background: var(--grad); color: var(--on-accent); font-family: var(--font-num); font-size: clamp(18px, 2.6vw, 46px); font-weight: 900;
+  letter-spacing: 4px; text-transform: uppercase; padding: .15em .9em; border-radius: 999px; box-shadow: var(--btn-shadow); }
 #main-service { position: relative; z-index: 2; font-size: clamp(14px, 1.6vw, 28px); color: var(--white); opacity: .85; letter-spacing: 3px; text-transform: uppercase; min-height: 1.2em; }
 .ring { position: absolute; z-index: 1; left: 50%; top: 50%; width: 40%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--cyan);
   transform: translate(-50%, -50%) scale(.3); opacity: 0; pointer-events: none; }
@@ -65,33 +89,32 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 #hero.called #main-counter { animation: pop .7s .25s cubic-bezier(.2,1.6,.3,1) both; }
 @keyframes pop { from { transform: translateY(20px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 .banner { position: absolute; z-index: 3; top: 0; left: 0; right: 0; text-align: center; padding: .5em; font-weight: 800; letter-spacing: 8px; text-transform: uppercase;
-  font-size: clamp(12px, 1.2vw, 20px); color: #06070f; background: var(--grad); transform: translateY(-100%); }
+  font-size: clamp(12px, 1.2vw, 20px); color: var(--on-accent); background: var(--grad); transform: translateY(-100%); }
 #hero.called .banner { animation: banner 3s ease-in-out; }
 @keyframes banner { 0%, 100% { transform: translateY(-100%); } 10%, 80% { transform: translateY(0); } }
 
 /* ── Próximas senhas / Últimas chamadas ── */
 .queue-items { display: flex; flex-direction: column; gap: 1vh; overflow: hidden; flex: 1; min-height: 0; }
-.q-item { display: flex; align-items: center; justify-content: space-between; gap: 1vw; background: rgba(255,255,255,.05); border-radius: 14px; padding: 1vh 1.1vw;
+.q-item { display: flex; align-items: center; justify-content: space-between; gap: 1vw; background: var(--chip-bg); border-radius: 14px; padding: 1vh 1.1vw;
   border-left: 4px solid transparent; animation: slide-in .5s both; }
 .q-item:nth-child(1) { border-left-color: var(--cyan); background: var(--grad-soft); }
-.q-item:nth-child(n+2) { opacity: .85; } .q-item:nth-child(n+4) { opacity: .6; } .q-item:nth-child(n+6) { opacity: .4; }
 @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
 .q-code { font-family: var(--font-num); font-size: clamp(24px, 3vw, 54px); font-weight: 800; line-height: 1; }
 .q-service { font-size: clamp(10px, .9vw, 15px); color: var(--gray); letter-spacing: 1px; margin-top: 2px; }
 .q-pos { font-size: clamp(11px, 1vw, 16px); color: var(--cyan); font-weight: 700; white-space: nowrap; }
-.priority-tag { background: rgba(255,194,51,.18); color: var(--amber); font-size: .32em; font-weight: 800; letter-spacing: 1px; padding: .2em .6em; border-radius: 6px; margin-left: .6em; vertical-align: middle; font-family: var(--font-ui); }
+.priority-tag { background: var(--warning-bg); color: var(--amber); border: 1px solid var(--warning-border); font-size: .32em; font-weight: 800; letter-spacing: 1px; padding: .2em .6em; border-radius: 6px; margin-left: .6em; vertical-align: middle; font-family: var(--font-ui); }
 .empty-queue { color: var(--gray); text-align: center; padding: 3vh 1vw; font-size: clamp(13px, 1.3vw, 20px); }
 
 #log-panel { flex: .85; }
 .log-list { overflow: hidden; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.log-item { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 1vw; padding: .9vh 0; border-bottom: 1px solid rgba(255,255,255,.06); }
-.log-item:nth-child(2) { opacity: .75; } .log-item:nth-child(3) { opacity: .55; } .log-item:nth-child(n+4) { display: none; }
+.log-item { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 1vw; padding: .9vh 0; border-bottom: 1px solid var(--row-line); }
+.log-item:nth-child(n+4) { display: none; }
 .log-code { font-family: var(--font-num); font-size: clamp(22px, 2.4vw, 42px); font-weight: 800; }
 .log-counter { font-size: clamp(11px, 1vw, 17px); color: var(--cyan); letter-spacing: 1px; }
 .log-time { font-size: clamp(11px, .9vw, 15px); color: var(--gray); font-variant-numeric: tabular-nums; }
 
 /* ── Clima ── */
-#weather-panel { flex: 0 0 auto; background: linear-gradient(150deg, rgba(34,211,255,.14), rgba(139,92,246,.12)); }
+#weather-panel { flex: 0 0 auto; background: var(--wx-bg); }
 .wx-loc { font-size: clamp(12px, 1.1vw, 18px); font-weight: 600; color: var(--white); margin-bottom: .6vh; display: flex; gap: .5em; align-items: center; }
 .wx-loc small { color: var(--gray); font-weight: 400; font-size: .8em; }
 .wx-now { display: flex; align-items: center; gap: 1.2vw; }
@@ -101,7 +124,7 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 .wx-desc { font-size: clamp(13px, 1.3vw, 22px); font-weight: 600; }
 .wx-meta { font-size: clamp(10px, .9vw, 15px); color: var(--gray); margin-top: .3vh; }
 .wx-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6vw; margin-top: 1.2vh; }
-.wx-day { background: rgba(255,255,255,.06); border-radius: 12px; text-align: center; padding: .8vh .2vw; }
+.wx-day { background: var(--chip-bg); border-radius: 12px; text-align: center; padding: .8vh .2vw; border: 1px solid var(--glass-border); }
 .wx-day b { display: block; font-size: clamp(10px, .85vw, 14px); letter-spacing: 1px; color: var(--gray); text-transform: uppercase; }
 .wx-day span.i { display: block; font-size: clamp(18px, 1.9vw, 34px); line-height: 1.3; }
 .wx-day em { font-style: normal; font-size: clamp(11px, 1vw, 17px); font-weight: 700; }
@@ -119,7 +142,7 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 .news-next { margin-top: 1vh; display: flex; flex-direction: column; gap: .7vh; flex-shrink: 0; }
 .news-next div { font-size: clamp(10px, .9vw, 15px); color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: .9em; position: relative; }
 .news-next div::before { content: ''; position: absolute; left: 0; top: .55em; width: .35em; height: .35em; border-radius: 50%; background: var(--violet); }
-.news-bar { height: 3px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; margin-top: 1vh; flex-shrink: 0; }
+.news-bar { height: 3px; background: var(--news-track); border-radius: 3px; overflow: hidden; margin-top: 1vh; flex-shrink: 0; }
 .news-bar i { display: block; height: 100%; width: 0; background: var(--grad); }
 .news-bar i.run { animation: bar var(--dur, 9s) linear forwards; }
 @keyframes bar { to { width: 100%; } }
@@ -133,7 +156,7 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 .cc-name { font-size: clamp(10px, .9vw, 15px); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); }
 .cc-status { font-size: clamp(9px, .75vw, 12px); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
 .cc-ticket { font-family: var(--font-num); font-size: clamp(26px, 3vw, 54px); font-weight: 800; color: var(--cyan); line-height: 1; }
-.cc-ticket.empty { color: rgba(163,173,200,.35); font-weight: 300; }
+.cc-ticket.empty { color: var(--gray); font-weight: 300; }
 .s-available { color: var(--green); } .s-busy { color: var(--amber); } .s-closed { color: var(--red); }
 
 /* ── Faixa inferior ── */
@@ -144,9 +167,9 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 
 /* ── Botão de som (já existente, agora estilizado via CSS) ── */
 .sound-btn { position: fixed; right: 14px; bottom: calc(clamp(26px, 4vh, 44px) + 26px); z-index: 999; width: 46px; height: 46px; border-radius: 50%; font-size: 20px; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; color: var(--white); background: rgba(255,255,255,.08); border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform .2s, background .2s; opacity: .55; }
-.sound-btn:hover, .sound-btn:focus-visible { opacity: 1; transform: scale(1.08); background: rgba(34,211,255,.2); }
+  display: flex; align-items: center; justify-content: center; color: var(--white); background: var(--sound-bg); border: var(--border-width) solid var(--glass-border);
+  -webkit-backdrop-filter: blur(var(--glass-blur)); backdrop-filter: blur(var(--glass-blur)); transition: transform .2s, background .2s; opacity: .55; }
+.sound-btn:hover, .sound-btn:focus-visible { opacity: 1; transform: scale(1.08); background: var(--sound-hover); }
 
 /* ── Telas estreitas / retrato (celular, tablet): empilha e permite rolagem ── */
 @media (max-width: 1000px), (max-aspect-ratio: 1/1) {
@@ -162,7 +185,8 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
   #header { padding: 10px 14px; flex-wrap: wrap; }
   .brand-wrap { flex: 1 1 100%; }
   .org-name { white-space: normal; font-size: 22px; }
-  .clock-wrap { text-align: left; flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .clock-wrap { text-align: left; flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  #header .qf-theme-menu { margin-top: 0; }
   #clock { font-size: 36px; } #date { font-size: 12px; text-align: right; }
   .q-code { font-size: 30px; } .log-code { font-size: 26px; }
   .wx-temp { font-size: 64px; } .wx-icon { font-size: 52px; }
@@ -182,6 +206,7 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
   <div class="clock-wrap">
     <div id="clock">--:--:--</div>
     <div id="date"></div>
+    <div data-theme-picker="menu"></div>
   </div>
 </header>
 
@@ -227,9 +252,11 @@ body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1
 <script>
 const socket = io();
 let prevCalled = null;
+let lastState = null;
 const statusMap = { available: 'Disponível', busy: 'Em atendimento', closed: 'Fechado' };
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : 'var(--white)';
+const ink = c => (window.QFTheme && QFTheme.readableColor) ? QFTheme.readableColor(safeColor(c)) : safeColor(c);
 
 // ── Audio Engine ──────────────────────────────────────────────────────────────
 let audioCtx = null;
@@ -349,7 +376,8 @@ socket.on('sound-config', (cfg) => {
 loadSoundConfig();
 buildSoundBtn();
 
-socket.on('state', renderAll);
+socket.on('state', s => { lastState = s; renderAll(s); });
+document.addEventListener('qf-themechange', () => { if (lastState) renderAll(lastState); });
 
 function triggerCallAnimation() {
   const hero = document.getElementById('hero');
@@ -389,7 +417,7 @@ function renderAll(s) {
     : waiting.slice(0, 7).map((t, i) => {
         const svc = (s.services || []).find(x => x.id === t.serviceId);
         return `<div class="q-item"><div>
-          <div class="q-code" style="color:${svc ? safeColor(svc.color) : 'var(--white)'}">${esc(t.code)}${t.priority ? '<span class="priority-tag">PREF</span>' : ''}</div>
+          <div class="q-code" style="color:${svc ? ink(svc.color) : 'var(--white)'}">${esc(t.code)}${t.priority ? '<span class="priority-tag">PREF</span>' : ''}</div>
           <div class="q-service">${esc(t.serviceName)}</div></div>
           <div class="q-pos">${i === 0 ? '◀ Próximo' : (i + 1) + 'º'}</div></div>`;
       }).join('');

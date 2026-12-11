@@ -20,7 +20,8 @@ Node.js 20 + Express 4 + Socket.io 4 + Nginx (opcional)
     │   ├── index.html      <- Landing page
     │   ├── tv.html         <- Painel TV (tela cheia)
     │   ├── admin.html      <- Painel administrativo
-    │   ├── theme.css       <- Tema compartilhado (dark + glassmorphism)
+    │   ├── theme.css       <- Temas (Padrão, Claro, Escuro, Alto contraste)
+    │   ├── theme.js        <- Seletor de tema + localStorage
     │   └── info.js         <- Clima + notícias da região (usado em / e /tv)
     └── data/
         └── state.json      <- Estado persistido (auto-gerado)
@@ -49,6 +50,18 @@ Acesse: http://IP-DO-SERVIDOR:3000
     http://IP:3000/tv      -> Painel TV (colocar na TV da recepcao)
     http://IP:3000/admin   -> Painel administrativo (atendentes)
     http://IP:3000/api/state -> API REST
+
+## Temas
+
+A aparência fica no aparelho (`localStorage`, chave `qf_theme`). Há um seletor **Tema** na página inicial, no admin (também na tela de login) e, na TV, um botão discreto no canto inferior esquerdo.
+
+Temas: **Padrão** (aurora, o visual inicial), **Claro**, **Escuro** e **Alto contraste** (texto branco/amarelo sobre preto, para TV e leitura mais fácil).
+
+Na TV o parâmetro `tema` vale junto com `cidade`, `uf`, `lat` e `lon`, e grava a escolha no aparelho:
+
+    /tv?cidade=Campinas&uf=SP&lat=-22.9056&lon=-47.0608&tema=contraste
+
+Valores: `padrao`, `claro`, `escuro`, `contraste` (ou `alto-contraste`).
 
 ## Porta 80 (sem numero na URL)
 
