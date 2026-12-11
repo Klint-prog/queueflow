@@ -1,9 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="padrao">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#06070f">
+<script id="qf-theme-boot">
+(function () {
+  var KEY = 'qf_theme';
+  var ALIAS = { padrao: 'padrao', 'padrão': 'padrao', claro: 'claro', escuro: 'escuro', contraste: 'contraste', 'alto-contraste': 'contraste', alto_contraste: 'contraste' };
+  var COLOR = { padrao: '#06070f', claro: '#f4f6fb', escuro: '#10141c', contraste: '#000000' };
+  function norm(v) {
+    if (!v) return '';
+    return ALIAS[String(v).trim().toLowerCase()] || '';
+  }
+  var q = '';
+  try { q = new URLSearchParams(location.search).get('tema') || ''; } catch (e) {}
+  var stored = '';
+  try { stored = localStorage.getItem(KEY) || ''; } catch (e) {}
+  var id = norm(q) || norm(stored) || 'padrao';
+  document.documentElement.setAttribute('data-theme', id);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && COLOR[id]) meta.setAttribute('content', COLOR[id]);
+  if (norm(q)) { try { localStorage.setItem(KEY, id); } catch (e) {} }
+})();
+</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <title>QueueFlow — Gerenciamento de Filas</title>
@@ -11,6 +31,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
+<script src="/theme.js" defer></script>
 <style>
 body { min-height: 100vh; display: flex; justify-content: center; padding: 28px 16px 40px; }
 .container { width: 100%; max-width: 980px; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
@@ -19,12 +40,12 @@ body { min-height: 100vh; display: flex; justify-content: center; padding: 28px 
   padding: 6px 14px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--card); margin-bottom: 18px; }
 .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
 .logo { font-family: var(--font-num); font-size: clamp(64px, 17vw, 132px); font-weight: 900; letter-spacing: 2px; line-height: .95; }
-.logo span { color: var(--white); }
+.logo span { color: var(--white); -webkit-text-fill-color: var(--white); background: none; }
 .tagline { color: var(--gray); font-size: clamp(15px, 3.6vw, 20px); margin-top: 12px; max-width: 560px; margin-inline: auto; line-height: 1.5; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; width: 100%; }
 .card { position: relative; text-align: left; text-decoration: none; color: inherit; padding: 28px; overflow: hidden; transition: transform .25s, border-color .25s; display: block; }
 .card::before { content: ''; position: absolute; inset: 0; background: var(--grad); opacity: 0; transition: opacity .25s; }
-.card:hover, .card:focus-visible { transform: translateY(-5px); border-color: rgba(255,255,255,.3); }
+.card:hover, .card:focus-visible { transform: translateY(-5px); border-color: var(--hover-border); }
 .card:hover::before, .card:focus-visible::before { opacity: .14; }
 .card > * { position: relative; }
 .card-icon { font-size: 38px; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 20px; background: var(--grad-soft); border: 1px solid var(--glass-border); margin-bottom: 18px; }
@@ -44,7 +65,7 @@ body { min-height: 100vh; display: flex; justify-content: center; padding: 28px 
 .w-desc { font-weight: 600; }
 .w-meta { font-size: 13px; color: var(--gray); margin-top: 2px; }
 .w-days { display: flex; gap: 8px; margin-top: 12px; }
-.w-day { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 13px; }
+.w-day { flex: 1; background: var(--chip-bg); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 13px; }
 .w-day b { display: block; font-size: 11px; letter-spacing: 1px; color: var(--gray); text-transform: uppercase; }
 .w-day span { font-size: 22px; display: block; }
 .w-day i { font-style: normal; color: var(--gray); }
@@ -91,6 +112,7 @@ body { min-height: 100vh; display: flex; justify-content: center; padding: 28px 
     </div>
   </section>
 
+  <div data-theme-picker="bar"></div>
   <div class="version">QueueFlow v1.1 — Powered by Node.js + Socket.io</div>
 </div>
 
