@@ -3,143 +3,231 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#06070f">
 <title>QueueFlow — Painel TV</title>
 <script src="/socket.io/socket.io.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600&family=Barlow+Condensed:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-:root {
-  --navy:  #070E1C; --navy2: #0D1A30; --card:  #111E35;
-  --cyan:  #00C6FF; --white: #EEF3FF; --gray:  #7A8FAF;
-  --green: #00E676; --amber: #FFB300; --red:   #FF5252;
-}
-html, body { height: 100%; background: var(--navy); color: var(--white); font-family: 'Barlow', sans-serif; overflow: hidden; }
-body { display: flex; flex-direction: column; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; padding: 1.2vh 1.4vw; gap: 1.2vh; }
 
-#header {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--navy2); border-bottom: 2px solid var(--cyan);
-  padding: 0 3vw; height: 10vh; min-height: 60px;
-}
-.org-name { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(18px,3vw,36px); font-weight: 900; letter-spacing: 4px; text-transform: uppercase; }
-.org-subtitle { font-size: clamp(10px,1.2vw,14px); color: var(--gray); letter-spacing: 2px; }
-#clock { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(28px,5vw,64px); font-weight: 700; color: var(--cyan); letter-spacing: 2px; line-height: 1; text-align: right; }
-#date { font-size: clamp(10px,1vw,13px); color: var(--gray); letter-spacing: 2px; text-align: right; }
+/* ── Cabeçalho ── */
+#header { display: flex; align-items: center; justify-content: space-between; padding: 1vh 2vw; flex-shrink: 0; gap: 2vw; }
+.brand-wrap { display: flex; align-items: center; gap: 1.2vw; min-width: 0; }
+.brand-mark { width: clamp(34px, 3.6vw, 60px); aspect-ratio: 1; border-radius: 30%; background: var(--grad); display: grid; place-items: center;
+  font-family: var(--font-num); font-weight: 900; font-size: clamp(18px, 2vw, 34px); color: #06070f; box-shadow: 0 0 30px rgba(139,92,246,.55); flex-shrink: 0; }
+.org-name { font-family: var(--font-num); font-size: clamp(20px, 2.8vw, 48px); font-weight: 900; letter-spacing: 3px; text-transform: uppercase; line-height: 1.05;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-subtitle { font-size: clamp(11px, 1.1vw, 18px); color: var(--gray); letter-spacing: 2px; text-transform: uppercase; }
+.clock-wrap { text-align: right; flex-shrink: 0; }
+#clock { font-family: var(--font-num); font-size: clamp(30px, 4.2vw, 76px); font-weight: 700; line-height: 1; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+#date { font-size: clamp(11px, 1vw, 17px); color: var(--gray); letter-spacing: 1.5px; }
+#date::first-letter { text-transform: uppercase; }
 
-#body { display: flex; flex: 1; overflow: hidden; }
+/* ── Grade principal ── */
+#body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr 1.05fr; gap: 1.2vw; }
+.col { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; min-width: 0; }
+.panel { padding: 1.6vh 1.4vw; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.section-label { font-size: clamp(10px, .85vw, 14px); font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gray);
+  display: flex; align-items: center; gap: .6em; margin-bottom: 1.2vh; flex-shrink: 0; }
+.section-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--glass-border), transparent); }
 
-#main-calling {
-  flex: 1.4; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: var(--navy2); border-right: 1px solid rgba(0,198,255,0.12); padding: 2vw; gap: 1.5vh;
-}
-.calling-label { font-size: clamp(11px,1vw,14px); font-weight: 600; letter-spacing: 4px; text-transform: uppercase; color: var(--cyan); }
-#main-ticket {
-  font-family: 'Barlow Condensed', sans-serif; font-size: clamp(80px,16vw,180px);
-  font-weight: 900; line-height: 1; color: var(--white); letter-spacing: -2px;
-  animation: pulse-glow 2.5s ease-in-out infinite;
-}
-#main-ticket.empty { font-size: clamp(24px,4vw,48px); color: var(--gray); font-weight: 300; letter-spacing: 2px; animation: none; }
-@keyframes pulse-glow {
-  0%,100% { text-shadow: 0 0 30px rgba(0,198,255,0.15); }
-  50%      { text-shadow: 0 0 80px rgba(0,198,255,0.5), 0 0 120px rgba(0,198,255,0.2); }
-}
-#main-counter {
-  background: var(--cyan); color: var(--navy);
-  font-family: 'Barlow Condensed', sans-serif; font-size: clamp(14px,2vw,22px); font-weight: 700;
-  letter-spacing: 3px; text-transform: uppercase; padding: 6px 24px; border-radius: 5px;
-}
-#main-service { font-size: clamp(12px,1.2vw,16px); color: var(--gray); letter-spacing: 2px; }
+/* ── Chamada principal ── */
+#hero { flex: 1; position: relative; align-items: center; justify-content: center; text-align: center; gap: 1.6vh; overflow: hidden;
+  background: linear-gradient(160deg, rgba(34,211,255,.10), rgba(139,92,246,.10) 50%, rgba(255,61,203,.10)); }
+.calling-label { position: relative; z-index: 2; font-size: clamp(12px, 1.2vw, 20px); font-weight: 700; letter-spacing: 6px; text-transform: uppercase; color: var(--cyan);
+  display: flex; align-items: center; gap: .8em; }
+.live-dot { width: .7em; height: .7em; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(45,255,154,.7); animation: live 1.8s infinite; }
+@keyframes live { 70% { box-shadow: 0 0 0 .8em rgba(45,255,154,0); } 100% { box-shadow: 0 0 0 0 rgba(45,255,154,0); } }
+#main-ticket { position: relative; z-index: 2; font-family: var(--font-num); font-weight: 900; line-height: .95; letter-spacing: -2px;
+  font-size: clamp(90px, min(17vw, 34vh), 360px);
+  background: linear-gradient(180deg, #ffffff 25%, #a5f0ff 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+  filter: drop-shadow(0 0 30px rgba(34,211,255,.35)); animation: glow 3s ease-in-out infinite; }
+#main-ticket.empty { font-size: clamp(28px, 4vw, 70px); font-weight: 400; letter-spacing: 2px; animation: none; filter: none;
+  background: none; -webkit-text-fill-color: var(--gray); color: var(--gray); }
+@keyframes glow { 0%,100% { filter: drop-shadow(0 0 22px rgba(34,211,255,.25)); } 50% { filter: drop-shadow(0 0 60px rgba(139,92,246,.7)); } }
+#main-counter { position: relative; z-index: 2; background: var(--grad); color: #06070f; font-family: var(--font-num); font-size: clamp(18px, 2.6vw, 46px); font-weight: 900;
+  letter-spacing: 4px; text-transform: uppercase; padding: .15em .9em; border-radius: 999px; box-shadow: 0 8px 40px rgba(139,92,246,.5); }
+#main-service { position: relative; z-index: 2; font-size: clamp(14px, 1.6vw, 28px); color: var(--white); opacity: .85; letter-spacing: 3px; text-transform: uppercase; min-height: 1.2em; }
+.ring { position: absolute; z-index: 1; left: 50%; top: 50%; width: 40%; aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--cyan);
+  transform: translate(-50%, -50%) scale(.3); opacity: 0; pointer-events: none; }
+#hero.called .ring { animation: ripple 1.8s ease-out; }
+#hero.called .ring:nth-of-type(2) { animation-delay: .35s; border-color: var(--magenta); }
+#hero.called .ring:nth-of-type(3) { animation-delay: .7s;  border-color: var(--violet); }
+@keyframes ripple { 0% { transform: translate(-50%,-50%) scale(.3); opacity: .9; } 100% { transform: translate(-50%,-50%) scale(3); opacity: 0; } }
+#hero.called #main-ticket { animation: slam .9s cubic-bezier(.2,1.4,.3,1), glow 3s ease-in-out .9s infinite; }
+@keyframes slam { 0% { transform: scale(1.9); opacity: 0; filter: blur(14px); } 60% { transform: scale(.94); opacity: 1; filter: blur(0); } 100% { transform: scale(1); } }
+#hero.called #main-counter { animation: pop .7s .25s cubic-bezier(.2,1.6,.3,1) both; }
+@keyframes pop { from { transform: translateY(20px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.banner { position: absolute; z-index: 3; top: 0; left: 0; right: 0; text-align: center; padding: .5em; font-weight: 800; letter-spacing: 8px; text-transform: uppercase;
+  font-size: clamp(12px, 1.2vw, 20px); color: #06070f; background: var(--grad); transform: translateY(-100%); }
+#hero.called .banner { animation: banner 3s ease-in-out; }
+@keyframes banner { 0%, 100% { transform: translateY(-100%); } 10%, 80% { transform: translateY(0); } }
 
-#call-log {
-  width: clamp(140px,18vw,230px); background: var(--card);
-  border-right: 1px solid rgba(0,198,255,0.08);
-  padding: 2vh 1.5vw; display: flex; flex-direction: column; overflow: hidden;
-}
-.section-label {
-  font-size: clamp(9px,0.8vw,11px); font-weight: 600; letter-spacing: 3px;
-  text-transform: uppercase; color: var(--gray);
-  border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 1vh; margin-bottom: 1.5vh;
-}
-.log-item { display: flex; flex-direction: column; gap: 2px; padding: 1vh 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
-.log-item:nth-child(2) { opacity: 0.7; } .log-item:nth-child(3) { opacity: 0.5; } .log-item:nth-child(n+4) { display: none; }
-.log-code { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(20px,2.5vw,30px); font-weight: 700; }
-.log-counter { font-size: clamp(9px,0.9vw,11px); color: var(--cyan); letter-spacing: 1px; }
-.log-time { font-size: clamp(9px,0.8vw,10px); color: var(--gray); }
+/* ── Próximas senhas / Últimas chamadas ── */
+.queue-items { display: flex; flex-direction: column; gap: 1vh; overflow: hidden; flex: 1; min-height: 0; }
+.q-item { display: flex; align-items: center; justify-content: space-between; gap: 1vw; background: rgba(255,255,255,.05); border-radius: 14px; padding: 1vh 1.1vw;
+  border-left: 4px solid transparent; animation: slide-in .5s both; }
+.q-item:nth-child(1) { border-left-color: var(--cyan); background: var(--grad-soft); }
+.q-item:nth-child(n+2) { opacity: .85; } .q-item:nth-child(n+4) { opacity: .6; } .q-item:nth-child(n+6) { opacity: .4; }
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
+.q-code { font-family: var(--font-num); font-size: clamp(24px, 3vw, 54px); font-weight: 800; line-height: 1; }
+.q-service { font-size: clamp(10px, .9vw, 15px); color: var(--gray); letter-spacing: 1px; margin-top: 2px; }
+.q-pos { font-size: clamp(11px, 1vw, 16px); color: var(--cyan); font-weight: 700; white-space: nowrap; }
+.priority-tag { background: rgba(255,194,51,.18); color: var(--amber); font-size: .32em; font-weight: 800; letter-spacing: 1px; padding: .2em .6em; border-radius: 6px; margin-left: .6em; vertical-align: middle; font-family: var(--font-ui); }
+.empty-queue { color: var(--gray); text-align: center; padding: 3vh 1vw; font-size: clamp(13px, 1.3vw, 20px); }
 
-#queue-panel { flex: 1; background: var(--navy); padding: 2vh 1.5vw; display: flex; flex-direction: column; overflow: hidden; }
-.queue-items { display: flex; flex-direction: column; gap: 1vh; overflow: hidden; flex: 1; }
-.q-item {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--card); border-radius: 6px; padding: 1.2vh 1.5vw;
-  border-left: 3px solid transparent; transition: all 0.4s;
-}
-.q-item:nth-child(1) { border-left-color: var(--cyan); }
-.q-item:nth-child(2) { opacity: 0.8; } .q-item:nth-child(3) { opacity: 0.6; }
-.q-item:nth-child(4) { opacity: 0.4; } .q-item:nth-child(n+5) { opacity: 0.25; }
-.q-code { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(22px,3vw,40px); font-weight: 700; }
-.q-service { font-size: clamp(9px,0.9vw,12px); color: var(--gray); letter-spacing: 1px; }
-.q-pos { font-size: clamp(10px,0.9vw,12px); color: var(--cyan); font-weight: 600; }
-.priority-tag { background: rgba(255,179,0,0.15); color: var(--amber); font-size: 9px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 3px; margin-left: 4px; }
-.empty-queue { color: var(--gray); text-align: center; padding: 3vh; font-size: clamp(12px,1.2vw,15px); }
+#log-panel { flex: .85; }
+.log-list { overflow: hidden; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.log-item { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 1vw; padding: .9vh 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.log-item:nth-child(2) { opacity: .75; } .log-item:nth-child(3) { opacity: .55; } .log-item:nth-child(n+4) { display: none; }
+.log-code { font-family: var(--font-num); font-size: clamp(22px, 2.4vw, 42px); font-weight: 800; }
+.log-counter { font-size: clamp(11px, 1vw, 17px); color: var(--cyan); letter-spacing: 1px; }
+.log-time { font-size: clamp(11px, .9vw, 15px); color: var(--gray); font-variant-numeric: tabular-nums; }
 
-#counter-bar {
-  display: flex; background: var(--card); border-top: 1px solid rgba(0,198,255,0.1);
-  height: 10vh; min-height: 56px; overflow-x: auto;
-}
-.counter-cell {
-  flex: 1; min-width: 100px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 2px; padding: 0 1vw;
-  border-right: 1px solid rgba(0,198,255,0.08);
-}
-.counter-cell:last-child { border-right: none; }
-.cc-name  { font-size: clamp(8px,0.8vw,10px); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); }
-.cc-ticket { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(20px,3vw,36px); font-weight: 700; color: var(--cyan); }
-.cc-ticket.empty { font-size: clamp(14px,1.5vw,18px); color: rgba(122,143,175,0.3); font-weight: 300; }
-.cc-status { font-size: clamp(7px,0.7vw,9px); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+/* ── Clima ── */
+#weather-panel { flex: 0 0 auto; background: linear-gradient(150deg, rgba(34,211,255,.14), rgba(139,92,246,.12)); }
+.wx-loc { font-size: clamp(12px, 1.1vw, 18px); font-weight: 600; color: var(--white); margin-bottom: .6vh; display: flex; gap: .5em; align-items: center; }
+.wx-loc small { color: var(--gray); font-weight: 400; font-size: .8em; }
+.wx-now { display: flex; align-items: center; gap: 1.2vw; }
+.wx-icon { font-size: clamp(40px, 5vw, 90px); line-height: 1; filter: drop-shadow(0 6px 18px rgba(0,0,0,.4)); }
+.wx-temp { font-family: var(--font-num); font-weight: 800; font-size: clamp(48px, 6vw, 112px); line-height: .9; }
+.wx-temp sup { font-size: .4em; font-weight: 600; vertical-align: top; position: relative; top: .25em; margin-left: 2px; color: var(--cyan); }
+.wx-desc { font-size: clamp(13px, 1.3vw, 22px); font-weight: 600; }
+.wx-meta { font-size: clamp(10px, .9vw, 15px); color: var(--gray); margin-top: .3vh; }
+.wx-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6vw; margin-top: 1.2vh; }
+.wx-day { background: rgba(255,255,255,.06); border-radius: 12px; text-align: center; padding: .8vh .2vw; }
+.wx-day b { display: block; font-size: clamp(10px, .85vw, 14px); letter-spacing: 1px; color: var(--gray); text-transform: uppercase; }
+.wx-day span.i { display: block; font-size: clamp(18px, 1.9vw, 34px); line-height: 1.3; }
+.wx-day em { font-style: normal; font-size: clamp(11px, 1vw, 17px); font-weight: 700; }
+.wx-day em i { font-style: normal; color: var(--gray); font-weight: 500; }
+.wx-day small { display: block; font-size: clamp(9px, .75vw, 12px); color: var(--cyan); }
+.wx-msg { color: var(--gray); font-size: clamp(12px, 1.1vw, 18px); padding: 1.5vh 0; }
+
+/* ── Notícias ── */
+#news-panel { flex: 1; }
+.news-feature { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .8vh; position: relative; }
+.news-title { font-size: clamp(16px, 1.75vw, 32px); font-weight: 700; line-height: 1.22; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.news-src { font-size: clamp(10px, .9vw, 15px); color: var(--cyan); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+.news-fade { animation: fade-up .7s both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } }
+.news-next { margin-top: 1vh; display: flex; flex-direction: column; gap: .7vh; flex-shrink: 0; }
+.news-next div { font-size: clamp(10px, .9vw, 15px); color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: .9em; position: relative; }
+.news-next div::before { content: ''; position: absolute; left: 0; top: .55em; width: .35em; height: .35em; border-radius: 50%; background: var(--violet); }
+.news-bar { height: 3px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; margin-top: 1vh; flex-shrink: 0; }
+.news-bar i { display: block; height: 100%; width: 0; background: var(--grad); }
+.news-bar i.run { animation: bar var(--dur, 9s) linear forwards; }
+@keyframes bar { to { width: 100%; } }
+
+/* ── Guichês ── */
+#counter-bar { display: flex; gap: 1vw; flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+#counter-bar::-webkit-scrollbar { display: none; }
+.counter-cell { flex: 1; min-width: 130px; display: flex; align-items: center; justify-content: space-between; gap: 1vw; padding: 1vh 1.4vw; position: relative; }
+.counter-cell::before { content: ''; position: absolute; left: 0; top: 18%; bottom: 18%; width: 4px; border-radius: 4px; background: var(--gray); }
+.counter-cell.st-busy::before { background: var(--amber); } .counter-cell.st-available::before { background: var(--green); } .counter-cell.st-closed::before { background: var(--red); }
+.cc-name { font-size: clamp(10px, .9vw, 15px); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--gray); }
+.cc-status { font-size: clamp(9px, .75vw, 12px); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+.cc-ticket { font-family: var(--font-num); font-size: clamp(26px, 3vw, 54px); font-weight: 800; color: var(--cyan); line-height: 1; }
+.cc-ticket.empty { color: rgba(163,173,200,.35); font-weight: 300; }
 .s-available { color: var(--green); } .s-busy { color: var(--amber); } .s-closed { color: var(--red); }
 
-#ticker { background: rgba(0,198,255,0.07); border-top: 1px solid rgba(0,198,255,0.08); height: 4vh; min-height: 22px; display: flex; align-items: center; overflow: hidden; }
-.ticker-inner { white-space: nowrap; animation: ticker 40s linear infinite; font-size: clamp(9px,0.9vw,12px); color: var(--gray); letter-spacing: 1px; }
+/* ── Faixa inferior ── */
+#ticker { flex-shrink: 0; height: clamp(26px, 4vh, 44px); display: flex; align-items: center; overflow: hidden; padding: 0; border-radius: 999px; }
+.ticker-inner { white-space: nowrap; animation: ticker var(--tdur, 50s) linear infinite; font-size: clamp(11px, 1.05vw, 18px); color: var(--white); letter-spacing: 1px; }
+.ticker-inner b { color: var(--cyan); }
 @keyframes ticker { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
 
-@keyframes flash-in { 0% { background: rgba(0,198,255,0.25); } 100% { background: transparent; } }
-.flash { animation: flash-in 0.6s ease-out; }
+/* ── Botão de som (já existente, agora estilizado via CSS) ── */
+.sound-btn { position: fixed; right: 14px; bottom: calc(clamp(26px, 4vh, 44px) + 26px); z-index: 999; width: 46px; height: 46px; border-radius: 50%; font-size: 20px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: var(--white); background: rgba(255,255,255,.08); border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform .2s, background .2s; opacity: .55; }
+.sound-btn:hover, .sound-btn:focus-visible { opacity: 1; transform: scale(1.08); background: rgba(34,211,255,.2); }
+
+/* ── Telas estreitas / retrato (celular, tablet): empilha e permite rolagem ── */
+@media (max-width: 1000px), (max-aspect-ratio: 1/1) {
+  body { overflow-y: auto; height: auto; min-height: 100%; padding: 10px; gap: 10px; }
+  #body { grid-template-columns: 1fr; display: flex; flex-direction: column; gap: 10px; }
+  .col { gap: 10px; }
+  #hero { min-height: 44vh; }
+  #main-ticket { font-size: clamp(90px, 30vw, 220px); }
+  .panel { padding: 14px; }
+  .queue-items, .log-list { flex: none; }
+  .news-feature { min-height: 140px; }
+  .news-title { font-size: 18px; }
+  #header { padding: 10px 14px; flex-wrap: wrap; }
+  .brand-wrap { flex: 1 1 100%; }
+  .org-name { white-space: normal; font-size: 22px; }
+  .clock-wrap { text-align: left; flex: 1 1 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  #clock { font-size: 36px; } #date { font-size: 12px; text-align: right; }
+  .q-code { font-size: 30px; } .log-code { font-size: 26px; }
+  .wx-temp { font-size: 64px; } .wx-icon { font-size: 52px; }
+  .sound-btn { bottom: 70px; }
+}
 </style>
 </head>
 <body>
-<div id="header">
-  <div>
-    <div class="org-name" id="org-name">QueueFlow</div>
-    <div class="org-subtitle" id="org-subtitle">Bem-vindo</div>
+<header id="header" class="glass">
+  <div class="brand-wrap">
+    <div class="brand-mark" aria-hidden="true">Q</div>
+    <div style="min-width:0">
+      <div class="org-name" id="org-name">QueueFlow</div>
+      <div class="org-subtitle" id="org-subtitle">Bem-vindo</div>
+    </div>
   </div>
-  <div>
+  <div class="clock-wrap">
     <div id="clock">--:--:--</div>
     <div id="date"></div>
   </div>
-</div>
-<div id="body">
-  <div id="main-calling">
-    <div class="calling-label">&#9654; Em Atendimento</div>
-    <div id="main-ticket" class="empty">Aguardando...</div>
-    <div id="main-counter" style="display:none"></div>
-    <div id="main-service"></div>
-  </div>
-  <div id="call-log">
-    <div class="section-label">Últimas chamadas</div>
-    <div id="log-list"></div>
-  </div>
-  <div id="queue-panel">
-    <div class="section-label">Próximas senhas</div>
-    <div class="queue-items" id="queue-items"></div>
-  </div>
-</div>
-<div id="counter-bar"></div>
-<div id="ticker"><span class="ticker-inner" id="ticker-text">Sistema QueueFlow — Retire sua senha e aguarde ser chamado</span></div>
+</header>
 
+<main id="body">
+  <section class="col">
+    <div id="hero" class="panel glass" aria-live="polite">
+      <div class="banner" aria-hidden="true">Nova chamada</div>
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="calling-label"><span class="live-dot"></span> Chamando agora</div>
+      <div id="main-ticket" class="empty">Aguardando...</div>
+      <div id="main-counter" style="display:none"></div>
+      <div id="main-service"></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="panel glass" style="flex:1.35" id="queue-panel">
+      <div class="section-label">Próximas senhas</div>
+      <div class="queue-items" id="queue-items"></div>
+    </div>
+    <div class="panel glass" id="log-panel">
+      <div class="section-label">Últimas chamadas</div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="panel glass" id="weather-panel">
+      <div class="section-label">Clima</div>
+      <div id="weather-body"><div class="wx-msg">Buscando o clima da sua região…</div></div>
+    </div>
+    <div class="panel glass" id="news-panel">
+      <div class="section-label" id="news-label">Notícias da região</div>
+      <div id="news-body"><div class="wx-msg">Carregando as principais notícias…</div></div>
+    </div>
+  </section>
+</main>
+
+<div id="counter-bar"></div>
+<div id="ticker" class="glass"><span class="ticker-inner" id="ticker-text">Sistema QueueFlow — Retire sua senha e aguarde ser chamado</span></div>
+
+<script src="/info.js"></script>
 <script>
 const socket = io();
 let prevCalled = null;
 const statusMap = { available: 'Disponível', busy: 'Em atendimento', closed: 'Fechado' };
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeColor = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : 'var(--white)';
 
 // ── Audio Engine ──────────────────────────────────────────────────────────────
 let audioCtx = null;
@@ -239,10 +327,7 @@ function buildSoundBtn() {
   const btn = document.createElement('button');
   btn.id = 'sound-btn';
   btn.title = 'Clique para ativar/desativar som';
-  btn.style.cssText = `position:fixed;bottom:14px;right:14px;z-index:999;
-    background:rgba(0,198,255,0.15);border:1px solid rgba(0,198,255,0.3);
-    color:#00C6FF;border-radius:50%;width:44px;height:44px;font-size:20px;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;`;
+  btn.className = 'sound-btn';
   btn.innerHTML = '🔊';
   btn.onclick = () => {
     soundCfg.enabled = !soundCfg.enabled;
@@ -264,6 +349,13 @@ buildSoundBtn();
 
 socket.on('state', renderAll);
 
+function triggerCallAnimation() {
+  const hero = document.getElementById('hero');
+  hero.classList.remove('called'); void hero.offsetWidth; hero.classList.add('called');
+  clearTimeout(triggerCallAnimation.t);
+  triggerCallAnimation.t = setTimeout(() => hero.classList.remove('called'), 3200);
+}
+
 function renderAll(s) {
   document.getElementById('org-name').textContent = s.orgName || 'QueueFlow';
   document.getElementById('org-subtitle').textContent = s.orgSubtitle || '';
@@ -272,22 +364,22 @@ function renderAll(s) {
   const mainCounterEl = document.getElementById('main-counter');
   if (s.lastCalled) {
     if (prevCalled !== s.lastCalled) {
-      mainTicketEl.classList.add('flash');
-      setTimeout(() => mainTicketEl.classList.remove('flash'), 700);
+      triggerCallAnimation();
       prevCalled = s.lastCalled;
       playSound();  // ← TOCA O SOM AQUI
     }
     mainTicketEl.textContent = s.lastCalled; mainTicketEl.className = '';
-    mainCounterEl.textContent = s.lastCalledCounter || ''; mainCounterEl.style.display = '';
+    mainCounterEl.textContent = s.lastCalledCounter || ''; mainCounterEl.style.display = s.lastCalledCounter ? '' : 'none';
     document.getElementById('main-service').textContent = s.lastCalledService || '';
   } else {
+    prevCalled = null;
     mainTicketEl.textContent = 'Aguardando...'; mainTicketEl.className = 'empty';
     mainCounterEl.style.display = 'none'; document.getElementById('main-service').textContent = '';
   }
 
   document.getElementById('log-list').innerHTML = (s.callLog || []).map(l =>
-    `<div class="log-item"><span class="log-code">${l.code}</span><span class="log-counter">${l.counter}</span><span class="log-time">${l.at}</span></div>`
-  ).join('') || '<div style="color:var(--gray);font-size:12px;padding:8px 0">Nenhuma chamada ainda</div>';
+    `<div class="log-item"><span class="log-code">${esc(l.code)}</span><span class="log-counter">${esc(l.counter)}</span><span class="log-time">${esc(l.at)}</span></div>`
+  ).join('') || '<div class="empty-queue">Nenhuma chamada ainda</div>';
 
   const waiting = (s.queue || []).filter(t => t.status === 'waiting');
   document.getElementById('queue-items').innerHTML = waiting.length === 0
@@ -295,27 +387,85 @@ function renderAll(s) {
     : waiting.slice(0, 7).map((t, i) => {
         const svc = (s.services || []).find(x => x.id === t.serviceId);
         return `<div class="q-item"><div>
-          <div class="q-code" style="color:${svc ? svc.color : 'var(--white)'}">${t.code}${t.priority ? '<span class="priority-tag">PREF</span>' : ''}</div>
-          <div class="q-service">${t.serviceName}</div></div>
+          <div class="q-code" style="color:${svc ? safeColor(svc.color) : 'var(--white)'}">${esc(t.code)}${t.priority ? '<span class="priority-tag">PREF</span>' : ''}</div>
+          <div class="q-service">${esc(t.serviceName)}</div></div>
           <div class="q-pos">${i === 0 ? '◀ Próximo' : (i + 1) + 'º'}</div></div>`;
       }).join('');
 
   document.getElementById('counter-bar').innerHTML = (s.counters || []).map(c =>
-    `<div class="counter-cell"><div class="cc-name">${c.name}</div>
-    <div class="cc-ticket ${!c.currentTicket ? 'empty' : ''}">${c.currentTicket || '—'}</div>
-    <div class="cc-status s-${c.status}">${statusMap[c.status]}</div></div>`
+    `<div class="counter-cell glass st-${esc(c.status)}"><div><div class="cc-name">${esc(c.name)}</div>
+    <div class="cc-status s-${esc(c.status)}">${esc(statusMap[c.status] || c.status)}</div></div>
+    <div class="cc-ticket ${!c.currentTicket ? 'empty' : ''}">${esc(c.currentTicket || '—')}</div></div>`
   ).join('');
 
   const wc = waiting.length;
-  const svcStr = (s.services || []).map(x => `Serviço ${x.name}: Letra ${x.letter}`).join(' • ');
-  document.getElementById('ticker-text').innerHTML = `Sistema QueueFlow &nbsp;▸&nbsp; Senhas em espera: <b>${wc}</b> &nbsp;▸&nbsp; ${svcStr} &nbsp;▸&nbsp; Retire sua senha e aguarde ser chamado &nbsp;&nbsp;&nbsp;&nbsp;`;
+  const svcStr = (s.services || []).map(x => `Serviço ${esc(x.name)}: Letra ${esc(x.letter)}`).join(' • ');
+  const tk = document.getElementById('ticker-text');
+  tk.innerHTML = `Sistema QueueFlow &nbsp;▸&nbsp; Senhas em espera: <b>${wc}</b> &nbsp;▸&nbsp; ${svcStr} &nbsp;▸&nbsp; Retire sua senha e aguarde ser chamado &nbsp;&nbsp;&nbsp;&nbsp;`;
+  tk.style.setProperty('--tdur', Math.max(40, Math.round(tk.textContent.length * 0.28)) + 's');
 }
 
-setInterval(() => {
+function tickClock() {
   const now = new Date();
   document.getElementById('clock').textContent = now.toLocaleTimeString('pt-BR');
   document.getElementById('date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
-}, 1000);
+}
+tickClock(); setInterval(tickClock, 1000);
+
+// ── Clima + Notícias da região ───────────────────────────────────────────────
+let curLoc = null, newsItems = [], newsIdx = 0, newsTimer = null;
+const NEWS_ROTATE_MS = 9000;
+
+function locLabel(l) { return esc(l.city) + (l.uf ? ' — ' + esc(l.uf) : ''); }
+
+function renderWeather(w, loc) {
+  const noteLoc = loc && loc.fallback ? '<small>(localização padrão)</small>' : '';
+  document.getElementById('weather-body').innerHTML = `
+    <div class="wx-loc">📍 ${locLabel(loc)} ${noteLoc}</div>
+    <div class="wx-now">
+      <div class="wx-icon" aria-hidden="true">${w.icon}</div>
+      <div class="wx-temp">${w.temp}<sup>°C</sup></div>
+      <div><div class="wx-desc">${esc(w.text)}</div>
+        <div class="wx-meta">Sensação ${w.feels}° · Umidade ${w.humidity}% · Vento ${w.wind} km/h</div></div>
+    </div>
+    <div class="wx-days">${w.days.map(d => `<div class="wx-day"><b>${esc(d.label)}</b><span class="i" title="${esc(d.text)}">${d.icon}</span>
+      <em>${d.max}° <i>${d.min}°</i></em>${d.rain != null ? `<small>☂ ${d.rain}%</small>` : ''}</div>`).join('')}</div>`;
+}
+
+function renderNews() {
+  const body = document.getElementById('news-body');
+  if (!newsItems.length) return;
+  const it = newsItems[newsIdx % newsItems.length];
+  const next = [1, 2, 3].map(k => newsItems[(newsIdx + k) % newsItems.length]).filter((x, i, a) => x !== it && a.indexOf(x) === i);
+  body.innerHTML = `<div class="news-feature news-fade">
+      <div class="news-src">${esc(it.source || 'Notícia')}</div>
+      <div class="news-title">${esc(it.title)}</div></div>
+    <div class="news-next">${next.map(n => `<div>${esc(n.title)}</div>`).join('')}</div>
+    <div class="news-bar"><i class="run" style="--dur:${NEWS_ROTATE_MS}ms"></i></div>`;
+}
+
+function startNewsRotation() {
+  clearInterval(newsTimer);
+  renderNews();
+  if (newsItems.length > 1) newsTimer = setInterval(() => { newsIdx = (newsIdx + 1) % newsItems.length; renderNews(); }, NEWS_ROTATE_MS);
+}
+
+QFInfo.start({
+  onLocation(loc) {
+    curLoc = loc;
+    document.getElementById('news-label').textContent = 'Notícias · ' + loc.city;
+  },
+  onWeather: renderWeather,
+  onWeatherError() {
+    if (!document.querySelector('#weather-body .wx-now'))
+      document.getElementById('weather-body').innerHTML = '<div class="wx-msg">⚠️ Clima indisponível no momento. Tentando novamente…</div>';
+  },
+  onNews(items) { newsItems = items; newsIdx = 0; startNewsRotation(); },
+  onNewsError() {
+    if (!newsItems.length)
+      document.getElementById('news-body').innerHTML = '<div class="wx-msg">⚠️ Notícias indisponíveis no momento. Tentando novamente…</div>';
+  }
+});
 </script>
 </body>
 </html>

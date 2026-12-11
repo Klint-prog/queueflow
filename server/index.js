@@ -285,6 +285,75 @@ function pushHistory(ticket) {
   if (state.history.length > 200) state.history = state.history.slice(0, 200);
 }
 
+// ── Notícias regionais (Google News RSS, sem chave de API) ─────────────────────
+// O servidor busca o RSS (evita CORS no navegador) e devolve JSON enxuto.
+// Cache em memória de 10 min por consulta; se o Google falhar, serve o cache antigo.
+const NEWS_TTL_MS = 10 * 60 * 1000;
+const newsCache = new Map(); // chave -> { ts, items }
+
+function decodeEntities(str) {
+  return String(str)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+
+function tagText(block, tag) {
+  const m = block.match(new RegExp('<' + tag + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + tag + '>', 'i'));
+  return m ? decodeEntities(m[1]).trim() : '';
+}
+
+function parseNewsRss(xml) {
+  const items = [];
+  const re = /<item>([\s\S]*?)<\/item>/g;
+  let m;
+  while ((m = re.exec(xml)) && items.length < 12) {
+    const block = m[1];
+    let title = tagText(block, 'title');
+    const source = tagText(block, 'source');
+    // O Google anexa " - Fonte" ao título; removemos para não repetir.
+    if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+    if (!title) continue;
+    items.push({ title, source, link: tagText(block, 'link'), pubDate: tagText(block, 'pubDate') });
+  }
+  return items;
+}
+
+function cleanPlace(v, max) {
+  return String(v || '').replace(/[^\p{L}\p{N} .'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+app.get('/api/news', async (req, res) => {
+  const cidade = cleanPlace(req.query.cidade, 60);
+  const uf = cleanPlace(req.query.uf, 30);
+  const query = cidade ? `${cidade}${uf ? ' ' + uf : ''} when:2d` : 'Brasil when:1d';
+  const key = query.toLowerCase();
+  const cached = newsCache.get(key);
+  if (cached && Date.now() - cached.ts < NEWS_TTL_MS) {
+    return res.json({ query, cached: true, items: cached.items });
+  }
+  try {
+    const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query) +
+      '&hl=pt-BR&gl=BR&ceid=BR:pt-419';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (QueueFlow)' } });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const items = parseNewsRss(await r.text());
+    if (!items.length) throw new Error('Sem itens no feed');
+    if (newsCache.size >= 50) newsCache.delete(newsCache.keys().next().value);
+    newsCache.set(key, { ts: Date.now(), items });
+    res.json({ query, cached: false, items });
+  } catch (e) {
+    console.error('News fetch error:', e.message);
+    if (cached) return res.json({ query, cached: true, stale: true, items: cached.items });
+    res.status(502).json({ error: 'Notícias indisponíveis no momento' });
+  }
+});
+
 // ── Sound API ─────────────────────────────────────────────────────────────────
 
 // Get current sound config (used by TV on load)

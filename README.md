@@ -17,7 +17,9 @@ Node.js 20 + Express 4 + Socket.io 4 + Nginx (opcional)
     ├── public/
     │   ├── index.html      <- Landing page
     │   ├── tv.html         <- Painel TV (tela cheia)
-    │   └── admin.html      <- Painel administrativo
+    │   ├── admin.html      <- Painel administrativo
+    │   ├── theme.css       <- Tema compartilhado (dark + glassmorphism)
+    │   └── info.js         <- Clima + notícias da região (usado em / e /tv)
     └── data/
         └── state.json      <- Estado persistido (auto-gerado)
 
@@ -40,6 +42,18 @@ Edite docker-compose.yml:
     ports:
       - "80:3000"
 
+## Clima e notícias da região
+
+O painel da TV (`/tv`) e a página inicial (`/`) mostram clima e manchetes da região, sem chaves de API:
+
+- **Localização:** geolocalização do navegador; se negada/indisponível, usa **São Paulo, SP**.
+  Atenção: navegadores só liberam geolocalização em **HTTPS ou localhost**. Numa TV acessando por `http://IP:3000`,
+  fixe a região pela URL: `/tv?cidade=Campinas&uf=SP&lat=-22.9056&lon=-47.0608`.
+- **Clima:** [Open-Meteo](https://open-meteo.com) (atual + 4 dias), atualizado a cada 15 min.
+- **Nome da cidade:** BigDataCloud `reverse-geocode-client` (sem chave).
+- **Notícias:** o servidor Node busca o RSS do Google Notícias (pt-BR) em `/api/news` (evita CORS), com cache de 10 min.
+  Requer saída de internet do servidor. Se falhar, a TV mostra um aviso em português e tenta de novo.
+
 ## API REST
 
     GET  /api/state                           -> Estado completo
@@ -52,6 +66,7 @@ Edite docker-compose.yml:
     POST /api/services  {action,service}      -> Gerenciar servicos
     POST /api/counters  {action,counter}      -> Gerenciar guiches
     POST /api/reset     {what:'day'/'all'}    -> Reset
+    GET  /api/news?cidade=X&uf=SP             -> Manchetes da região (Google News RSS, cache de 10 min)
 
 ## WebSocket
 

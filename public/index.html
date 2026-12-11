@@ -2,43 +2,119 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>QueueFlow</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#06070f">
+<title>QueueFlow — Gerenciamento de Filas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #070E1C; color: #EEF3FF; font-family: 'Barlow', sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-.container { text-align: center; padding: 40px 20px; }
-.logo { font-family: 'Barlow Condensed', sans-serif; font-size: 56px; font-weight: 900; letter-spacing: 4px; color: #00C6FF; margin-bottom: 8px; }
-.logo span { color: #EEF3FF; }
-.tagline { color: #7A8FAF; letter-spacing: 2px; font-size: 14px; margin-bottom: 48px; }
-.cards { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
-.card { background: #111E35; border: 1px solid rgba(0,198,255,0.15); border-radius: 12px; padding: 32px 40px; text-decoration: none; color: inherit; transition: all 0.2s; width: 220px; }
-.card:hover { border-color: #00C6FF; background: #162240; transform: translateY(-3px); }
-.card-icon { font-size: 40px; margin-bottom: 12px; }
-.card-title { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
-.card-desc { font-size: 13px; color: #7A8FAF; line-height: 1.5; }
-.card.tv .card-title { color: #00C6FF; }
-.card.admin .card-title { color: #FFB300; }
-.version { margin-top: 40px; font-size: 11px; color: rgba(122,143,175,0.5); letter-spacing: 2px; }
+body { min-height: 100vh; display: flex; justify-content: center; padding: 28px 16px 40px; }
+.container { width: 100%; max-width: 980px; display: flex; flex-direction: column; align-items: center; gap: 28px; text-align: center; }
+.hero { padding-top: clamp(8px, 6vh, 56px); }
+.pill { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan);
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--card); margin-bottom: 18px; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+.logo { font-family: var(--font-num); font-size: clamp(64px, 17vw, 132px); font-weight: 900; letter-spacing: 2px; line-height: .95; }
+.logo span { color: var(--white); }
+.tagline { color: var(--gray); font-size: clamp(15px, 3.6vw, 20px); margin-top: 12px; max-width: 560px; margin-inline: auto; line-height: 1.5; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; width: 100%; }
+.card { position: relative; text-align: left; text-decoration: none; color: inherit; padding: 28px; overflow: hidden; transition: transform .25s, border-color .25s; display: block; }
+.card::before { content: ''; position: absolute; inset: 0; background: var(--grad); opacity: 0; transition: opacity .25s; }
+.card:hover, .card:focus-visible { transform: translateY(-5px); border-color: rgba(255,255,255,.3); }
+.card:hover::before, .card:focus-visible::before { opacity: .14; }
+.card > * { position: relative; }
+.card-icon { font-size: 38px; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 20px; background: var(--grad-soft); border: 1px solid var(--glass-border); margin-bottom: 18px; }
+.card-title { font-family: var(--font-num); font-size: 30px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; }
+.card-desc { font-size: 15px; color: var(--gray); line-height: 1.55; }
+.card-go { margin-top: 18px; font-weight: 700; font-size: 14px; letter-spacing: 1px; color: var(--cyan); }
+
+/* Widget compacto: clima + notícias */
+.widget { width: 100%; text-align: left; padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 22px; }
+.w-title { font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--gray); margin-bottom: 10px; }
+.w-loc { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+.w-loc small { color: var(--gray); font-weight: 400; }
+.w-now { display: flex; align-items: center; gap: 14px; }
+.w-ico { font-size: 54px; line-height: 1; }
+.w-temp { font-family: var(--font-num); font-size: 68px; font-weight: 800; line-height: .9; }
+.w-temp sup { font-size: 24px; color: var(--cyan); margin-left: 2px; }
+.w-desc { font-weight: 600; }
+.w-meta { font-size: 13px; color: var(--gray); margin-top: 2px; }
+.w-days { display: flex; gap: 8px; margin-top: 12px; }
+.w-day { flex: 1; background: rgba(255,255,255,.06); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 13px; }
+.w-day b { display: block; font-size: 11px; letter-spacing: 1px; color: var(--gray); text-transform: uppercase; }
+.w-day span { font-size: 22px; display: block; }
+.w-day i { font-style: normal; color: var(--gray); }
+.w-news { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.w-news li { padding-left: 14px; position: relative; font-size: 15px; line-height: 1.35; }
+.w-news li::before { content: ''; position: absolute; left: 0; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--grad); }
+.w-news small { display: block; color: var(--cyan); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 700; margin-top: 2px; }
+.w-msg { color: var(--gray); font-size: 14px; }
+.version { font-size: 12px; color: var(--gray); letter-spacing: 2px; opacity: .8; }
+@media (max-width: 720px) { .widget { grid-template-columns: 1fr; } .card { padding: 22px; } }
 </style>
 </head>
 <body>
 <div class="container">
-  <div class="logo">Queue<span>Flow</span></div>
-  <div class="tagline">Sistema de Gerenciamento de Filas</div>
-  <div class="cards">
-    <a href="/tv" class="card tv">
-      <div class="card-icon">📺</div>
+  <header class="hero">
+    <div class="pill"><i></i> Sistema online</div>
+    <h1 class="logo grad-text">Queue<span>Flow</span></h1>
+    <p class="tagline">Sistema de Gerenciamento de Filas de Atendimento — rápido, bonito e em tempo real.</p>
+  </header>
+
+  <nav class="cards" aria-label="Acessos">
+    <a href="/tv" class="card glass tv">
+      <div class="card-icon" aria-hidden="true">📺</div>
       <div class="card-title">Painel TV</div>
-      <div class="card-desc">Exibição para tela cheia. Conecte na TV da recepção.</div>
+      <div class="card-desc">Exibição para tela cheia com a senha chamada, fila, clima e notícias. Conecte na TV da recepção.</div>
+      <div class="card-go">Abrir painel →</div>
     </a>
-    <a href="/admin" class="card admin">
-      <div class="card-icon">⚙️</div>
+    <a href="/admin" class="card glass admin">
+      <div class="card-icon" aria-hidden="true">⚙️</div>
       <div class="card-title">Administração</div>
-      <div class="card-desc">Painel de controle. Gerencie filas, guichês e configurações.</div>
+      <div class="card-desc">Emita senhas, chame para o guichê e gerencie filas, serviços e configurações.</div>
+      <div class="card-go">Entrar →</div>
     </a>
-  </div>
-  <div class="version">QueueFlow v1.0 — Powered by Node.js + Socket.io</div>
+  </nav>
+
+  <section class="widget glass" aria-label="Clima e notícias da região">
+    <div>
+      <div class="w-title">Clima</div>
+      <div id="w-weather" class="w-msg">Buscando o clima da sua região…</div>
+    </div>
+    <div>
+      <div class="w-title" id="w-news-title">Notícias da região</div>
+      <div id="w-news" class="w-msg">Carregando as principais notícias…</div>
+    </div>
+  </section>
+
+  <div class="version">QueueFlow v1.1 — Powered by Node.js + Socket.io</div>
 </div>
+
+<script src="/info.js"></script>
+<script>
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let hasWeather = false, hasNews = false;
+QFInfo.start({
+  onLocation(l) { document.getElementById('w-news-title').textContent = 'Notícias · ' + l.city; },
+  onWeather(w, l) {
+    hasWeather = true;
+    document.getElementById('w-weather').className = '';
+    document.getElementById('w-weather').innerHTML = `
+      <div class="w-loc">📍 ${esc(l.city)}${l.uf ? ' — ' + esc(l.uf) : ''} ${l.fallback ? '<small>(localização padrão)</small>' : ''}</div>
+      <div class="w-now"><div class="w-ico" aria-hidden="true">${w.icon}</div><div class="w-temp">${w.temp}<sup>°C</sup></div>
+        <div><div class="w-desc">${esc(w.text)}</div><div class="w-meta">Sensação ${w.feels}° · Umidade ${w.humidity}%</div></div></div>
+      <div class="w-days">${w.days.slice(0, 4).map(d => `<div class="w-day"><b>${esc(d.label)}</b><span>${d.icon}</span>${d.max}° <i>${d.min}°</i></div>`).join('')}</div>`;
+  },
+  onWeatherError() { if (!hasWeather) document.getElementById('w-weather').textContent = '⚠️ Clima indisponível no momento.'; },
+  onNews(items) {
+    hasNews = true;
+    const el = document.getElementById('w-news'); el.className = '';
+    el.innerHTML = '<ul class="w-news">' + items.slice(0, 4).map(n => `<li>${esc(n.title)}<small>${esc(n.source)}</small></li>`).join('') + '</ul>';
+  },
+  onNewsError() { if (!hasNews) document.getElementById('w-news').textContent = '⚠️ Notícias indisponíveis no momento.'; }
+});
+</script>
 </body>
 </html>
