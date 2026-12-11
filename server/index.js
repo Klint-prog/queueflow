@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { resolveTicketPriority, migrateServicePriority, insertWaitingTicket } = require('./priority');
 
 // Carrega .env local sem dependência extra. Variáveis já definidas no ambiente vencem.
 function loadEnvFile(file) {
@@ -281,7 +282,7 @@ const DEFAULT_STATE = {
   theme: 'dark-blue',
   services: [
     { id: 'A', name: 'Geral',        letter: 'A', color: '#00C6FF' },
-    { id: 'B', name: 'Preferencial', letter: 'B', color: '#FFB300' },
+    { id: 'B', name: 'Preferencial', letter: 'B', color: '#FFB300', priority: true },
     { id: 'C', name: 'Exames',       letter: 'C', color: '#00E676' },
     { id: 'D', name: 'Retorno',      letter: 'D', color: '#FF7043' },
   ],
@@ -313,7 +314,15 @@ const DEFAULT_STATE = {
 function loadState() {
   try {
     if (fs.existsSync(DATA_FILE)) {
-      return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      const loaded = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      try {
+        if (loaded && typeof loaded === 'object' && !Array.isArray(loaded)
+            && migrateServicePriority(loaded.services, DEFAULT_STATE.services)) {
+          fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+          fs.writeFileSync(DATA_FILE, JSON.stringify(loaded, null, 2));
+        }
+      } catch (e) { console.error('State migrate error:', e.message); }
+      return loaded;
     }
   } catch (e) { console.error('State load error:', e.message); }
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -395,12 +404,13 @@ adminRoute('/api/ticket', (req, res) => {
   state.sequences[svc.letter]++;
 
   const code = svc.letter + pad(state.sequences[svc.letter]);
+  const isPriority = resolveTicketPriority(priority, svc);
   const ticket = {
     id: Date.now(),
     code,
     serviceId,
     serviceName: svc.name,
-    priority,
+    priority: isPriority,
     name: name.trim(),
     status: 'waiting',
     issuedAt: nowTime(),
@@ -410,13 +420,7 @@ adminRoute('/api/ticket', (req, res) => {
     counterId: null,
   };
 
-  if (priority) {
-    // insert after other priority tickets
-    const lastPri = state.queue.reduceRight((acc, t, i) => acc === -1 && t.priority && t.status === 'waiting' ? i : acc, -1);
-    state.queue.splice(lastPri + 1, 0, ticket);
-  } else {
-    state.queue.push(ticket);
-  }
+  insertWaitingTicket(state.queue, ticket);
 
   state.stats.totalToday++;
   broadcast();
@@ -526,9 +530,12 @@ adminRoute('/api/config', (req, res) => {
 adminRoute('/api/services', (req, res) => {
   const { action, service } = req.body;
   if (action === 'add') {
-    if (state.services.find(s => s.id === service.id || s.name === service.name))
+    if (!service || typeof service !== 'object')
+      return res.status(400).json({ error: 'Serviço inválido' });
+    const next = { ...service, priority: service.priority === true };
+    if (state.services.find(s => s.id === next.id || s.name === next.name))
       return res.status(400).json({ error: 'Serviço já existe' });
-    state.services.push(service);
+    state.services.push(next);
   } else if (action === 'remove') {
     state.services = state.services.filter(s => s.id !== service.id);
   }

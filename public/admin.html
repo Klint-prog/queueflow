@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#06070f">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <title>QueueFlow — Administração</title>
 <script src="/socket.io/socket.io.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@700;800;900&display=swap" rel="stylesheet">
@@ -406,6 +408,7 @@ button.tv-link { font-family: inherit; cursor: pointer; color: var(--white); }
           <label>Nome</label><input class="inp" id="new-svc-name" placeholder="Ex: Consulta, Caixa...">
           <label>Letra</label><input class="inp" id="new-svc-letter" placeholder="A" style="max-width:52px">
           <label>Cor</label><input type="color" id="new-svc-color" value="#00C6FF" style="height:35px;border:none;background:none;cursor:pointer">
+          <label><input type="checkbox" id="new-svc-priority"> &nbsp;Prioritário</label>
           <button class="btn btn-primary" onclick="addService()">+ Adicionar</button>
         </div>
       </div>
@@ -622,7 +625,7 @@ function renderServiceTags() {
   el.innerHTML = (state.services || []).map(s => `
     <div class="tag">
       <span class="color-dot" style="background:${s.color}"></span>
-      <b>${s.letter}</b> — ${s.name}
+      <b>${s.letter}</b> — ${s.name}${s.priority ? ' <span class="pri-tag">PRIOR.</span>' : ''}
       <button class="tag-remove" onclick="removeService('${s.id}')">×</button>
     </div>`).join('');
 }
@@ -761,8 +764,14 @@ async function addService() {
   const letter = document.getElementById('new-svc-letter').value.trim().toUpperCase();
   const color  = document.getElementById('new-svc-color').value;
   if (!name || !letter) { toast('Preencha nome e letra', true); return; }
-  const r = await api('/api/services', { action: 'add', service: { id: letter, name, letter, color } });
-  if (r) { toast(`Serviço ${name} adicionado!`); document.getElementById('new-svc-name').value = ''; document.getElementById('new-svc-letter').value = ''; }
+  const priority = document.getElementById('new-svc-priority').checked;
+  const r = await api('/api/services', { action: 'add', service: { id: letter, name, letter, color, priority } });
+  if (r) {
+    toast(`Serviço ${name} adicionado!`);
+    document.getElementById('new-svc-name').value = '';
+    document.getElementById('new-svc-letter').value = '';
+    document.getElementById('new-svc-priority').checked = false;
+  }
 }
 async function removeService(id) {
   if (!confirm('Remover serviço?')) return;
